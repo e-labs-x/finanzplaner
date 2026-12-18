@@ -75,7 +75,7 @@
     // und Reallohn-Tabelle (8 Spalten, nur 3 sichtbar) wurden still abgeschnitten.
     // Tabs rendern teils verzögert → je Tab öffnen, warten, dann messen.
     var fw = document.getElementById('iphone').contentWindow, fd = fw.document;
-    var wide = ['cashflow', 'gehalt', 'vermoegen', 'rente'], wi = 0;
+    var wide = ['cashflow', 'gehalt', 'vermoegen', 'rente', 'fixkosten'], wi = 0;
     (function nextWide() {
       if (wi >= wide.length) {
         var pre = document.createElement('pre'); pre.id = 'out';
@@ -84,6 +84,10 @@
         return;
       }
       var t = wide[wi++];
+      // Fixkosten: erfundene Verträge mit langem Namen, damit „Nächste Fristen“ gefüllt ist
+      if (t === 'fixkosten') try {
+        ['2090-01-31', '2020-01-31'].forEach(function (d, i) { fw.FP.Store.Recurring.add({ name: 'Mustervertrag mit einem wirklich sehr langen Namen ' + i, amount: 1, validFrom: '01.2026', cancelBy: d }); });
+      } catch (e) { errs.push('Fixkosten Testvertrag: ' + e.message); }
       try { fw.nav(t); } catch (e) { errs.push('Breite Tabellen ' + t + ': ' + e.message); }
       setTimeout(function () {
         try {
@@ -103,7 +107,8 @@
           var n = Object.keys(bad).length;
           info.push(t + ' ' + (n ? 'abgeschnitten' : 'ok') + ' (' + rows + ' Zeilen)');
           if (n) errs.push('iphone ' + t + ': abgeschnitten ' + JSON.stringify(bad).slice(0, 200));
-          if (t !== 'vermoegen' && !rows) errs.push('iphone ' + t + ': keine Tabelle gerendert');
+          if (t === 'fixkosten') { if (fd.querySelectorAll('#fk-deadlines .fk-dl-row').length < 2) errs.push('iphone fixkosten: Naechste Fristen leer'); }
+          else if (t !== 'vermoegen' && !rows) errs.push('iphone ' + t + ': keine Tabelle gerendert');
         } catch (e) { errs.push('Breite Tabellen ' + t + ': ' + e.message); }
         nextWide();
       }, 1200);

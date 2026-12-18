@@ -545,6 +545,37 @@ function recurringOwnerIndex(list) {
   };
 }
 
+// ── „Kündbar bis“ (18.12.2026) ───────────────────────────────────────────────
+// Die Frist gehört zum VERTRAG (= Serie), nicht zu einer Fassung. Gespeichert als zwei freiwillige Felder an
+// den Vorlagen: cancelBy ('JJJJ-MM-TT' oder null = entfernt) + cancelByAt (Zeitpunkt der Änderung). Es gilt immer
+// der jüngste Eintrag der Serie — egal, welche Fassung ihn trägt. Deshalb übersteht die Frist ↕, ein 🗑 einer
+// Fassung und ein ↕ auf einem Gerät mit alter App. Fehlt das Feld: keine Frist → keine Migration, STORE_VERSION
+// bleibt 6 (bei 7 könnte eine alte App nicht mehr laden, ihr Konfliktdialog ließe nur „Lokal“ = Überschreiben zu).
+function validDay(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+  if (!m || +m[1] < 2000 || +m[1] > 2099) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+}
+function _deadlineTs(r) { return (r && Date.parse(r.cancelByAt)) || 0; }
+// Geltende Frist der Serie von rec: { date: 'JJJJ-MM-TT'|null, at: ISO|null }
+function recurringDeadline(list, rec) {
+  const key = recurringSeriesKey(rec);
+  let best = null;
+  (list || []).forEach(r => {
+    if (recurringSeriesKey(r) === key && _deadlineTs(r) > _deadlineTs(best)) best = r;
+  });
+  return best ? { date: validDay(best.cancelBy) ? best.cancelBy : null, at: best.cancelByAt } : { date: null, at: null };
+}
+// Sync-Merge je Vorlage: die jüngere Änderung gewinnt — auch „entfernt“ (cancelBy null)
+function mergeDeadline(target, other) {
+  if (target && other && _deadlineTs(other) > _deadlineTs(target)) {
+    target.cancelBy = other.cancelBy || null;
+    target.cancelByAt = other.cancelByAt;
+  }
+  return target;
+}
+
 function monthRange(from, to) {
   const start = parseDate(from);
   const end   = to ? parseDate(to) : new Date();
@@ -1856,8 +1887,53 @@ const Store = (() => {
       }
     },
 
+    // Frist für den ganzen Vertrag setzen/entfernen: alle Fassungen der Serie bekommen denselben Eintrag.
+    // Der Zeitpunkt ist immer jünger als jeder vorhandene — auch wenn die Uhr eines anderen Geräts vorgeht.
+    // Speichert NICHT (Aufrufer: add/update in EINEM _save()).
+    _setDeadline(rec, date) {
+      const key = recurringSeriesKey(rec);
+      const last = _state.recurring.reduce((m, r) => recurringSeriesKey(r) === key ? Math.max(m, _deadlineTs(r)) : m, 0);
+      const at = new Date(Math.max(Date.now(), last + 1)).toISOString();
+      _state.recurring = _state.recurring.map(r => recurringSeriesKey(r) === key ? { ...r, cancelBy: date, cancelByAt: at } : r);
+    },
+    _checkDeadline(date) {
+      if (date && !validDay(date)) throw new Error('Frist ungültig — bitte ein Datum wählen');
+    },
+
+    // „Kündbar bis“ des Vertrags, zu dem diese Vorlage gehört ('JJJJ-MM-TT' oder null)
+    deadlineOf(id) {
+      const recs = _state.recurring || [], r = recs.find(x => x.id === id);
+      return r ? recurringDeadline(recs, r).date : null;
+    },
+
+    // „Nächste Fristen“: je laufendem Vertrag höchstens ein Eintrag. Kommende zuerst (früheste oben), danach
+    // vergangene (jüngste oben). Beendete Verträge fehlen; endet einer erst später, steht der Monat in endsIn.
+    // id = die Fassung, die gerade gilt (sonst die neueste). today optional ('JJJJ-MM-TT', für Tests).
+    deadlines(today) {
+      const d = new Date();
+      const now = today || d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const curN = parseInt(now.slice(0, 4)) * 12 + parseInt(now.slice(5, 7));
+      const day = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 86400000;
+      const recs = _state.recurring || [], owner = recurringOwnerIndex(recs), series = {};
+      recs.forEach(r => { const k = recurringSeriesKey(r); (series[k] = series[k] || []).push(r); });
+      const endN = r => r.validUntil ? recMonthNum(r.validUntil) : Infinity;
+      return Object.values(series).map(list => {
+        const date = recurringDeadline(list, list[0]).date;
+        const last = list.reduce((a, b) => endN(b) > endN(a) ? b : a);
+        if (!date || endN(last) < curN) return null;
+        const newest = list.reduce((a, b) => recMonthNum(b.validFrom) > recMonthNum(a.validFrom) ? b : a);
+        const cur = list.find(r => owner(r, curN) === r) || newest;
+        return { id: cur.id, name: cur.name, objectId: cur.objectId || null, date, days: day(date) - day(now), endsIn: last.validUntil || null };
+      }).filter(Boolean).sort((a, b) => {
+        if ((a.days < 0) !== (b.days < 0)) return a.days < 0 ? 1 : -1;
+        return (a.days < 0 ? b.days - a.days : a.days - b.days) || String(a.name).localeCompare(String(b.name), 'de', { sensitivity: 'base' });
+      });
+    },
+
+    // cancelBy (optional) gilt für die ganze Serie; leer lässt eine vorhandene Frist der Serie unberührt
     add(rec) {
       if (!_state.recurring) _state.recurring = [];
+      Recurring._checkDeadline(rec.cancelBy);
       const full = {
         id:          generateId('rec'),
         name:        String(rec.name || '').trim(),
@@ -1871,10 +1947,11 @@ const Store = (() => {
       };
       Recurring._check(full);
       _state.recurring.push(full);
+      if (rec.cancelBy) Recurring._setDeadline(full, rec.cancelBy);
       _reconcileRecurring();
       _save();
       appLog('recurring_add', full.name);
-      return full;
+      return _state.recurring.find(r => r.id === full.id);
     },
 
     // ✏️ = Korrektur dieser Vorlage für ihren ganzen Zeitraum (Nutzer-Entscheid 18.10.2026).
@@ -1886,13 +1963,21 @@ const Store = (() => {
       const idx = _state.recurring.findIndex(r => r.id === id);
       if (idx < 0) return null;
       const cur = _state.recurring[idx];
-      const next = { ...cur, ...changes, id };
+      // Frist ist keine Eigenschaft dieser Fassung, sondern des Vertrags → getrennt behandeln
+      const { cancelBy, cancelByAt, ...own } = changes || {};
+      const hadDeadline = recurringDeadline(_state.recurring, cur);
+      const newDeadline = cancelBy === undefined ? hadDeadline.date : (cancelBy || null);
+      Recurring._checkDeadline(newDeadline);
+      const next = { ...cur, ...own, id };
       next.amount = r2(next.amount);
       if (typeof next.name === 'string') next.name = next.name.trim();
       if (!next.validUntil) next.validUntil = null;
       if (!next.objectId) next.objectId = null;
       Recurring._check(next);
+      // Umbenannt/anderes Objekt = andere Serie: die Frist geht mit, auch wenn nur eine ältere Fassung sie trug
+      if (recurringSeriesKey(next) !== recurringSeriesKey(cur)) mergeDeadline(next, { cancelBy: hadDeadline.date, cancelByAt: hadDeadline.at });
       _state.recurring[idx] = next;
+      if (newDeadline !== hadDeadline.date) Recurring._setDeadline(next, newDeadline);
       const sync = {};
       if (next.amount !== cur.amount)                         sync.amount = next.amount;
       if (next.categoryId !== cur.categoryId)                 sync.categoryId = next.categoryId;
@@ -1907,7 +1992,8 @@ const Store = (() => {
       _reconcileRecurring();
       _save();
       if (sync.amount !== undefined) appLog('recurring_update', next.name + ' korrigiert auf ' + next.amount);
-      return next;
+      if (newDeadline !== hadDeadline.date) appLog('recurring_deadline', next.name + (newDeadline ? ' kündbar bis ' + newDeadline : ' Frist entfernt'));
+      return _state.recurring.find(r => r.id === id);
     },
 
     // ⏹ Beenden: lastMonth = letzter Monat mit Zahlung. Spätere Buchungen der Vorlage gehen — auch
@@ -1992,6 +2078,8 @@ const Store = (() => {
       };
       const skips = (old.skipMonths || []);
       if (skips.length) newRec.skipMonths = skips.filter(m => recMonthNum(m) >= fromNum);
+      const dl = recurringDeadline(_state.recurring, old);   // neue Fassung trägt die Frist des Vertrags mit
+      if (dl.at) { newRec.cancelBy = dl.date; newRec.cancelByAt = dl.at; }
       Recurring._check(newRec);
       const oldNext = { ...old, validUntil: _prevMonthStr(fromMonth) };
       if (skips.length) oldNext.skipMonths = skips.filter(m => recMonthNum(m) < fromNum);
@@ -3632,6 +3720,7 @@ if (typeof window !== 'undefined') {
     r2,
     monthNum: recMonthNum,
     sortSnapshots,
+    mergeDeadline,
     txPerson,
     bankDecode,
     parseIngCsv,

@@ -1,6 +1,6 @@
 # Finanzplaner — Claude Code Session Guide
 
-**Aktuelle Version:** v12.2 (`FP_VERSION = '12.2.0'`, `STORE_VERSION = 6`) | **Cache-Stand:** `?v=20261127e`
+**Aktuelle Version:** v12.2 (`FP_VERSION = '12.2.0'`, `STORE_VERSION = 6`) | **Cache-Stand:** `?v=20261218a`
 **Letzter Stand:** 18.10.2026 (Audit-Pakete 1, 3, 2: ein Schreibweg, eine Vorlagen-Regel, Sync-Garantien) — gepflegte Aufgabenliste ist `TODO.md`, nicht dieser Guide
 
 ---
@@ -194,6 +194,13 @@ Ohne das serviert der SW alte gecachte Dateien, auch wenn Browser schon neu läd
 - `skipMonths` an der Vorlage: Monat wird nicht gebucht (gesetzt von `Transactions.edit`, wenn der Nutzer eine
   Fixkosten-Buchung in Betrag/Monat/Kategorie/Objekt ändert — sie wird dann `manual` mit `detachedFrom` —
   und von `Transactions.delete`). Waisen behalten `origRecurringId`, `Trash.restore` bindet sie wieder an.
+
+**Fristen „Kündbar bis“ (seit 18.12.2026, Store weiter v6):** gehört zum **Vertrag** (Serie), nicht zur Fassung. Felder `cancelBy`
+(`JJJJ-MM-TT` | null = entfernt) + `cancelByAt` an den Vorlagen; es gilt der jüngste Eintrag der Serie. Lesen **nur** über
+`Recurring.deadlineOf(id)` / `Recurring.deadlines()`, nie direkt `r.cancelBy`; schreiben nur über `add`/`update({cancelBy})` (setzt alle
+Fassungen im selben `_save()`). Merge: `FP.mergeDeadline` (jüngere Änderung gewinnt, auch Entfernen). **Bewusst keine Migration:** Fehlen =
+keine Frist. Bei höherer `STORE_VERSION` kann eine alte App nicht mehr laden; in ihrem Konfliktdialog bliebe nur „Lokal“ (überschreibt den Server).
+Die App zeigt nur an — erinnert wird über den Microsoft-Kalender.
 
 **Weitere Einnahmen (seit 08.11.2026, Store v5):** Liste `incomes`, API `FP.Store.Incomes`. Einnahmen des Haushalts
 kommen **nur** aus `Calculator.householdNetIncome` (= `householdSalary` + `otherIncome`) — nie eigene Summen in der UI.

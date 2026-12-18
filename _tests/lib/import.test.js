@@ -197,7 +197,7 @@ const app = fs.readFileSync(path.join(path.dirname(storePath), 'app.js'), 'utf8'
 const start = app.indexOf('function _mergeBackups(');
 let i = app.indexOf('{', start), depth = 0;
 for (; i < app.length; i++) { if (app[i] === '{') depth++; else if (app[i] === '}' && --depth === 0) break; }
-const mctx = { FP: { sortSnapshots: FP.sortSnapshots } };
+const mctx = { FP: { sortSnapshots: FP.sortSnapshots, mergeDeadline: FP.mergeDeadline } };
 vm.createContext(mctx);
 vm.runInContext(app.slice(start, i + 1) + '\nthis.merge = _mergeBackups;', mctx);
 function device() {

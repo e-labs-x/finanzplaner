@@ -323,10 +323,11 @@ var AzureSync = (function() {
     mergeById('objects');
     mergeById('categories', function(c) { return c.source !== 'system'; }); // keine System-Kategorien
     mergeById('recurring');
-    // Übersprungene Monate einer Vorlage von beiden Seiten vereinigen
+    // Übersprungene Monate einer Vorlage von beiden Seiten vereinigen; „Kündbar bis“: jüngere Änderung gewinnt
     var lRec = {}; (lStore.recurring || []).forEach(function(r) { lRec[r.id] = r; });
     rStore.recurring.forEach(function(r) {
       var l = lRec[r.id];
+      FP.mergeDeadline(r, l);
       if (l && l.skipMonths && l.skipMonths.length) {
         r.skipMonths = Array.from(new Set((r.skipMonths || []).concat(l.skipMonths)));
       }
@@ -4209,8 +4210,45 @@ function fkSplitSave(){
   toast('Betrag geändert ab '+fromStr);
 }
 
+// „Nächste Fristen“ (18.12.2026): nur Anzeige — Sortierung und Auswahl macht der Store (Recurring.deadlines)
+var _fkDlAll=false;
+var FK_DL_MAX=5;
+function fkDlFmt(iso){ return iso.slice(8,10)+'.'+iso.slice(5,7)+'.'+iso.slice(0,4); }
+function fkDlIn(days){
+  if(days===0)return 'heute';
+  if(days===1)return 'morgen';
+  if(days<60)return 'in '+days+' Tagen';
+  return 'in '+Math.floor(days/30.44)+' Monaten';
+}
+function fkToggleDeadlines(){ _fkDlAll=!_fkDlAll; fkRenderDeadlines(); }
+function fkRenderDeadlines(){
+  var el=document.getElementById('fk-deadlines');
+  if(!el)return;
+  var list=FP.Store.Recurring.deadlines();
+  var hdr='<div class="fk-group-hdr"><span class="fk-group-lbl">Nächste Fristen</span></div>';
+  if(!list.length){
+    el.innerHTML='<div class="fk-group">'+hdr+'<div class="fk-dl-empty">Noch keine Fristen. Beim Vertrag über den Stift „Kündbar bis“ eintragen.</div></div>';
+    return;
+  }
+  var objMap={};FP.Store.Objects.getAll().forEach(function(o){objMap[o.id]=o;});
+  var show=_fkDlAll?list:list.slice(0,FK_DL_MAX);
+  el.innerHTML='<div class="fk-group">'+hdr+show.map(function(d){
+    var past=d.days<0, obj=d.objectId?objMap[d.objectId]:null;
+    return '<button class="fk-row fk-dl-row'+(past?' past':'')+'" onclick="fkOpenEdit(\''+esc(d.id)+'\')">'+
+      '<span class="fk-row-info">'+
+        '<span class="fk-row-name">'+esc(d.name)+(obj?' · '+esc(obj.name):'')+'</span>'+
+        '<span class="fk-row-meta">'+(past?'war kündbar bis ':'kündbar bis ')+fkDlFmt(d.date)+(d.endsIn?' · endet '+esc(d.endsIn):'')+'</span>'+
+      '</span>'+
+      '<span class="fk-dl-in">'+(past?'vorbei<br>neue Frist eintragen':fkDlIn(d.days))+'</span>'+
+    '</button>';
+  }).join('')+
+  (list.length>FK_DL_MAX?'<button class="fk-dl-more" onclick="fkToggleDeadlines()">'+(_fkDlAll?'Weniger anzeigen':'Alle '+list.length+' anzeigen')+'</button>':'')+
+  '</div>';
+}
+
 function fkRender(){
   fkRenderStats();
+  fkRenderDeadlines();
   fkRenderList();
   var lbl=document.getElementById('fk-nav-year');
   if(lbl)lbl.textContent=_fkNavYear;
@@ -4374,6 +4412,7 @@ function fkOpenNew(){
   document.getElementById('mfk-type').value='fixed';
   document.getElementById('mfk-from').value='01.'+_fkNavYear;
   document.getElementById('mfk-hint').style.display='none';
+  fkSetCancelBy('');
   fkFillCatSelect('');
   fkFillObjSelect('');
   openM('m-fk');
@@ -4390,9 +4429,20 @@ function fkOpenEdit(id){
   document.getElementById('mfk-type').value=fc.type;
   document.getElementById('mfk-from').value=fc.validFrom||FP.currentMonthStr();
   document.getElementById('mfk-hint').style.display='';
+  fkSetCancelBy(FP.Store.Recurring.deadlineOf(id)||'');
   fkFillCatSelect(fc.categoryId);
   fkFillObjSelect(fc.objectId);
   openM('m-fk');
+}
+
+// Feld „Kündbar bis“ setzen; „Frist entfernen“ nur zeigen, wenn eine Frist drinsteht (gespeichert wird erst mit „Speichern“)
+function fkSetCancelBy(v){
+  var inp=document.getElementById('mfk-cancel');
+  inp.value=v;
+  fkCancelByChanged();
+}
+function fkCancelByChanged(){
+  document.getElementById('mfk-cancel-del').style.display=document.getElementById('mfk-cancel').value?'':'none';
 }
 
 function fkFillCatSelect(selected){
@@ -4429,6 +4479,9 @@ function fkSave(){
   var name=document.getElementById('mfk-name').value.trim();
   var amount=parseFloat(document.getElementById('mfk-amount').value)||0;
   if(!name||!amount){toast('Name und Betrag eingeben');return;}
+  // Halb getipptes Datum liefert value '' — das darf nie als „Frist entfernen“ gelten
+  var cancelInp=document.getElementById('mfk-cancel');
+  if(cancelInp.validity&&cancelInp.validity.badInput){toast('„Kündbar bis“ ist unvollständig');return;}
   var newObjectId=document.getElementById('mfk-obj').value||null;
   var newCategoryId=document.getElementById('mfk-cat').value;
   var curYear=new Date().getFullYear();
@@ -4439,6 +4492,7 @@ function fkSave(){
     categoryId:newCategoryId,
     objectId:newObjectId,
     validFrom:document.getElementById('mfk-from').value.trim()||('01.'+_fkNavYear),
+    cancelBy:cancelInp.value||null,
   };
   // Neuer Eintrag in historischem Jahr → automatisch auf Jahresende begrenzen
   if(!id&&_fkNavYear<curYear) data.validUntil='12.'+_fkNavYear;

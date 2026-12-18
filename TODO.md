@@ -4,6 +4,19 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
 
 ---
 
+## 🆕 „Kündbar bis“ + „Nächste Fristen“ (18.12.2026, `?v=20261218a`) — veröffentlicht, Sichtkontrolle auf dem iPhone offen
+- Nutzer-OK für Variante (a): eigener kleiner Schritt vor Umbau-Schritt 4, Liste oben auf der Seite Fixkosten. Nur Anzeige, keine Erinnerung.
+- **Feld** im Formular (Stift und „+ Hinzufügen“), „Frist entfernen“. **Liste** zwischen Kacheln und Jahresleiste: früheste oben, vergangene
+  grau darunter, höchstens 5 + „Alle anzeigen“, Antippen öffnet das Formular. Beendete Verträge fehlen.
+- **Datenmodell:** `cancelBy` + `cancelByAt` an den Vorlagen, gilt für die Serie, jüngster Eintrag gewinnt (auch beim Zusammenführen).
+  Keine Migration, `STORE_VERSION` bleibt 6 — Begründung in `CLAUDE.md`.
+- Prüfungen: `fristen.test.js` (24, am alten Code rot), `fristen.js` (Bedienung), dazu Gift-Einträge und iPhone-Breite.
+- [x] Nutzer-Freigabe zum Veröffentlichen (18.12.2026).
+- [ ] Sichtkontrolle auf dem iPhone, vor allem das Datumsfeld.
+- [ ] Nutzer trägt seine Fristen selbst ein.
+
+---
+
 ## ✅ iPad: Linie unter der Statusleiste (27.11.2026, `?v=20261127e`) — vom Nutzer abgenommen („passt“)
 - Nutzer zu 1127d: „sieht gut aus, noch eine Kleinigkeit: auf dem iPad fehlt oben die Abgrenzung zum Rand, beim iPhone ist sie da“.
   Ab 768 px gibt es keine Kopfleiste → Statusleiste ging ohne Kante in Seitenleiste/Reiter über.

@@ -25,6 +25,7 @@ wird der Push abgebrochen.
 |---|---|---|
 | Selbsttests | `../tests.html` | Store-Funktionen auf einem isolierten Standard-Datensatz |
 | Vorlagen-Regel | `lib/vorlagen.test.js` (Node) | Kein Hin und Her beim Start, keine Doppelbuchung, Fixkosten-Liste = gebucht, ↕ / ✏️ / Löschen / Papierkorb / Verschieben mit echten Daten, Migration wiederholbar |
+| Fristen | `lib/fristen.test.js` (Node) + `lib/fristen.js` | „Kündbar bis“: alte Daten unverändert, Datenversion bleibt 6, eintragen/ändern/entfernen, Frist übersteht ↕ (auch in alter App), Löschen einer Fassung und Umbenennen, Zusammenführen = jüngere Änderung gewinnt; „Nächste Fristen“ richtig sortiert, ohne beendete Verträge; Bedienung über das Formular |
 | Robustheit | `lib/robust.test.js` (Node) | Papierkorb für Anlagen/Freistellungsaufträge, Wiederherstellen ohne Doppel, Rentenrechnung meldet fehlende Eingaben statt 0, Service Worker nimmt bei hängendem Netz nach 3 s den Cache |
 | Rundgang | `lib/rundgang.js` | Alle 13 Tabs öffnen sich mit echten Daten ohne Fehler; Kategorien-Dialog: „+ Neu“ legt neu an (überschreibt nichts) und erscheint sofort in der Liste |
 | Sicherheit | `lib/sicherheit.js` | Gift-Einträge (Namen, Notizen, Farben, Suchbegriff …) in allen Ansichten führen keinen Code aus; „Kurse aktualisieren“ lädt kein Script von fremden Servern; CSP sperrt Abruf an fremden Server; Excel-Bibliothek lädt als 0.20.3 mit Prüfsumme |

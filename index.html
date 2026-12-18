@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Finanzplaner">
 <title>Finanzplaner v12.2</title>
-<link rel="stylesheet" href="style.css?v=20261127e">
+<link rel="stylesheet" href="style.css?v=20261218a">
 </head>
 <body>
 
@@ -38,7 +38,7 @@
     <div class="sb-logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12"/><path d="M4 14h9"/><path d="M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2"/></svg></div>
     <div>
       <div class="sb-name">Finanzplaner</div>
-      <div class="sb-ver">v12.2 · build 1127e</div>
+      <div class="sb-ver">v12.2 · build 1218a</div>
       <div id="sync-indicator"><span class="sync-dot" id="sync-dot"></span><span id="sync-lbl"></span></div>
     </div>
   </div>
@@ -606,6 +606,7 @@
       <div class="pg">
         <div class="fk-wrap">
           <div class="fk-stat-row" id="fk-stats"></div>
+          <div id="fk-deadlines"></div>
           <div class="fk-year-bar">
             <div class="cf-year-nav">
               <button class="cf-nav-btn" onclick="fkYearShift(-1)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
@@ -1318,6 +1319,9 @@
     <div class="fg"><label class="fl">Kategorie</label><select class="fs" id="mfk-cat"></select></div>
     <div class="fg"><label class="fl">Objekt (optional)</label><select class="fs" id="mfk-obj"><option value="">— kein Objekt —</option></select></div>
     <div class="fg"><label class="fl">Gültig ab (MM.YYYY)</label><input class="fi" id="mfk-from" type="text" placeholder="z.B. 01.2024" maxlength="7"></div>
+    <div class="fg"><label class="fl" for="mfk-cancel">Kündbar bis (optional)</label><input class="fi" id="mfk-cancel" type="date" min="2000-01-01" max="2099-12-31" oninput="fkCancelByChanged()" onchange="fkCancelByChanged()">
+      <div class="fk-dl-hint">Gilt für den ganzen Vertrag, auch nach einer Preisänderung. Nur Anzeige, keine Erinnerung.</div>
+      <button type="button" class="fk-dl-del" id="mfk-cancel-del" onclick="fkSetCancelBy('')">Frist entfernen</button></div>
     <div id="mfk-hint" style="display:none;padding:0 16px 12px;font-size:12px;line-height:1.5;color:var(--tx3)">Änderungen gelten für den ganzen Zeitraum dieser Vorlage — auch für bereits gebuchte Monate. Für eine Preisänderung ab einem bestimmten Monat ↕ benutzen.</div>
     <div class="modal-acts">
       <button class="btn" onclick="closeM('m-fk')">Abbrechen</button>
@@ -1571,8 +1575,8 @@
   </div>
 </div>
 
-<script src="store.js?v=20261127e"></script>
-<script src="app.js?v=20261127e"></script>
+<script src="store.js?v=20261218a"></script>
+<script src="app.js?v=20261218a"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function() {

@@ -19,7 +19,8 @@
   (st.persons || []).forEach(function (p, i) { vergiften(p, 'name', 'Person.name ' + i); });
   (st.categories || []).forEach(function (c) { vergiften(c, 'name', 'Kategorie.name'); farbe(c, 'Kategorie.color'); });
   (st.objects || []).forEach(function (o) { vergiften(o, 'name', 'Objekt.name'); vergiften(o, 'description', 'Objekt.description'); farbe(o, 'Objekt.color'); });
-  (st.recurring || []).forEach(function (r) { vergiften(r, 'name', 'Fixkosten.name'); });
+  (st.recurring || []).forEach(function (r) { vergiften(r, 'name', 'Fixkosten.name'); r.cancelBy = '2090-01-31'; r.cancelByAt = '2026-01-01T00:00:00.000Z'; });
+  if (st.recurring && st.recurring[0]) st.recurring[0].cancelBy = 'x' + gift('Fixkosten.cancelBy');
   (st.transactions || []).forEach(function (t, i) {
     if (i % 7) return;
     t.rawName = (t.rawName || 'x') + gift('Buchung.rawName');
@@ -87,6 +88,8 @@
     });
     add('Suche Waise', function () { srSearch('waisenbuchung'); if (document.getElementById('sr-results').textContent.indexOf('Ohne Kategorie') < 0) errs.push('Suche zeigt Buchung ohne Kategorie nicht'); });
     add('Reports alle', function () { nav('reports'); rp2SelectAll(); if (!rp2Filter().some(function (t) { return t.id === 'tx_waise'; })) errs.push('Reports: Alle waehlen blendet Buchung ohne Kategorie aus'); });
+    add('Naechste Fristen alle', function () { nav('fixkosten'); fkToggleDeadlines(); if (!document.querySelector('#fk-deadlines .fk-dl-row')) errs.push('Naechste Fristen: keine Zeile'); });
+    add('Frist Formular', function () { fkOpenEdit(S.recurring[0].id); closeM('m-fk'); });
     add('Vorlage loeschen fragt', function () {
       nav('fixkosten'); var id = S.recurring[0].id; fkDelete(id);
       var asked = document.getElementById('m-confirm').classList.contains('open'), still = S.recurring.some(function (r) { return r.id === id; });
