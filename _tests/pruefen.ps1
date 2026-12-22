@@ -59,6 +59,7 @@ try {
   Write-Page 'sicherheit.html' '<script src="data.js"></script><script src="sicherheit.js"></script>'
   Write-Page 'navigation.html' '<script src="data.js"></script><script src="navigation.js"></script>'
   Write-Page 'fristen.html' '<script src="fristen.js"></script>'
+  Write-Page 'kurse.html' '<script src="kurse.js"></script>'
   Write-Page 'farben.html' '<script src="data.js"></script><script src="farben.js"></script>'
   Write-Page 'konsistenz.html' '<script src="data.js"></script><script src="konsistenz.js"></script>'
   Write-Page 'layout-app.html' '<script src="data.js"></script><script src="layout-app.js"></script>'
@@ -87,6 +88,7 @@ try {
   $runs += Start-Page 'nav_neu' 'navigation.html?nn=1' 30000
   $runs += Start-Page 'farben' 'farben.html' 15000
   $runs += Start-Page 'fristen' 'fristen.html' 15000
+  $runs += Start-Page 'kurse' 'kurse.html' 40000
   $szen = 'merge', 'remote', 'connect', 'pullrace', 'pushrace', 'retry', 'nonematch', 'espp', 'autosync'
   foreach ($s in $szen) { $runs += Start-Page ('sync_' + $s) ('sync.html?sc=' + $s) 90000 }
 
@@ -129,7 +131,7 @@ try {
     }
     $o = $null
     if ($html -match '<pre id="out">([^<]*)</pre>') { $o = [Net.WebUtility]::HtmlDecode($Matches[1]) | ConvertFrom-Json }
-    $name = if ($r.Label -eq 'rundgang') { 'Rundgang alle Tabs' } elseif ($r.Label -eq 'sicherheit') { 'Sicherheit (Gift-Eintraege, Kurse)' } elseif ($r.Label -eq 'konsistenz') { 'Konsistenz (gleiche Zahl ueberall)' } elseif ($r.Label -eq 'layout') { 'Layout Rente iPhone/iPad' } elseif ($r.Label -eq 'nav_alt') { 'Navigation alt (Schalter aus)' } elseif ($r.Label -eq 'nav_neu') { 'Navigation neu (Schalter an)' } elseif ($r.Label -eq 'farben') { 'Farbregel (Gruen, Vermoegen-Kacheln)' } elseif ($r.Label -eq 'fristen') { 'Fristen (Formular und Liste)' } else { 'Sync: ' + ($r.Label -replace 'sync_', '') }
+    $name = if ($r.Label -eq 'rundgang') { 'Rundgang alle Tabs' } elseif ($r.Label -eq 'sicherheit') { 'Sicherheit (Gift-Eintraege, Kurse)' } elseif ($r.Label -eq 'konsistenz') { 'Konsistenz (gleiche Zahl ueberall)' } elseif ($r.Label -eq 'layout') { 'Layout Rente iPhone/iPad' } elseif ($r.Label -eq 'nav_alt') { 'Navigation alt (Schalter aus)' } elseif ($r.Label -eq 'nav_neu') { 'Navigation neu (Schalter an)' } elseif ($r.Label -eq 'farben') { 'Farbregel (Gruen, Vermoegen-Kacheln)' } elseif ($r.Label -eq 'fristen') { 'Fristen (Formular und Liste)' } elseif ($r.Label -eq 'kurse') { 'Kurse mit Waehrungen (ESPP)' } else { 'Sync: ' + ($r.Label -replace 'sync_', '') }
     if (-not $o) { Add-Result $name $false 'keine Ausgabe'; continue }
     $info = [string]$o.info
     if ($o.errors -and @($o.errors).Count -gt 0) { $info += ' - Fehler: ' + ((@($o.errors) | ForEach-Object { if ($_ -is [string]) { $_ } else { $_ | ConvertTo-Json -Compress } }) -join ' | ') }

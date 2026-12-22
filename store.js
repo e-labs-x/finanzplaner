@@ -593,6 +593,8 @@ function monthRange(from, to) {
 
 /** Runde auf 2 Dezimalstellen */
 function r2(n) { return Math.round((n || 0) * 100) / 100; }
+// Wechselkurse brauchen 4 Stellen: 1,0707 auf 1,07 gerundet verschiebt Dollar-Werte um bis zu 0,5 %
+function r4(n) { return Math.round((n || 0) * 10000) / 10000; }
 
 // ═══════════════════════════════════════════════════════════════
 // MIGRATION
@@ -2202,13 +2204,17 @@ const Store = (() => {
 
     updateRate(code, rate) {
       const c = (_state.currencies||[]).find(c => c.code === code);
-      if (c) { c.rate = r2(rate); c.updatedAt = new Date().toISOString(); _save(); }
+      if (!c) return;
+      c.rate = r4(rate); c.updatedAt = new Date().toISOString();
+      // ESPP rechnet mit eurUsdKurs — im selben _save() mitziehen, sonst zeigen Gesamtwert und Start den alten Dollarkurs
+      if (code === 'USD' && _state.espp && _state.espp.settings) _state.espp.settings.eurUsdKurs = c.rate;
+      _save();
     },
 
     add(cur) {
       if (!_state.currencies) _state.currencies = [];
       if (_state.currencies.find(c => c.code === cur.code)) return false;
-      _state.currencies.push({ code:cur.code, name:cur.name, symbol:cur.symbol||cur.code, rate:r2(cur.rate||1), active:true });
+      _state.currencies.push({ code:cur.code, name:cur.name, symbol:cur.symbol||cur.code, rate:r4(cur.rate||1), active:true });
       _save(); return true;
     },
 

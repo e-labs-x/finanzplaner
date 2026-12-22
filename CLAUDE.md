@@ -1,6 +1,6 @@
 # Finanzplaner — Claude Code Session Guide
 
-**Aktuelle Version:** v12.2 (`FP_VERSION = '12.2.0'`, `STORE_VERSION = 6`) | **Cache-Stand:** `?v=20261218a`
+**Aktuelle Version:** v12.2 (`FP_VERSION = '12.2.0'`, `STORE_VERSION = 6`) | **Cache-Stand:** `?v=20261222a`
 **Letzter Stand:** 18.10.2026 (Audit-Pakete 1, 3, 2: ein Schreibweg, eine Vorlagen-Regel, Sync-Garantien) — gepflegte Aufgabenliste ist `TODO.md`, nicht dieser Guide
 
 ---
@@ -201,6 +201,9 @@ Ohne das serviert der SW alte gecachte Dateien, auch wenn Browser schon neu läd
 Fassungen im selben `_save()`). Merge: `FP.mergeDeadline` (jüngere Änderung gewinnt, auch Entfernen). **Bewusst keine Migration:** Fehlen =
 keine Frist. Bei höherer `STORE_VERSION` kann eine alte App nicht mehr laden; in ihrem Konfliktdialog bliebe nur „Lokal“ (überschreibt den Server).
 Die App zeigt nur an — erinnert wird über den Microsoft-Kalender.
+
+**Wechselkurse (seit 22.12.2026):** Kurse nur über `Currencies.updateRate` schreiben (4 Stellen) — setzt bei USD `espp.settings.eurUsdKurs` im
+selben `_save()` mit. „↻ Kurse aktualisieren“ im Vermögen ruft zuerst `stUpdateRates(null, onDone)`; jede Quelle füllt nur fehlende Währungen.
 
 **Weitere Einnahmen (seit 08.11.2026, Store v5):** Liste `incomes`, API `FP.Store.Incomes`. Einnahmen des Haushalts
 kommen **nur** aus `Calculator.householdNetIncome` (= `householdSalary` + `otherIncome`) — nie eigene Summen in der UI.

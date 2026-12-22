@@ -3406,7 +3406,7 @@ function stSaveCurrency(){
 // ── Kurs-Update: nur direkter fetch (liefert JSON, kann keinen Code ausführen) ──
 // Bis 10/2026 liefen hier zusätzlich JSONP-Abrufe über fremde CORS-Proxys (<script src>) —
 // deren Antwort lief als Script mit Zugriff auf den SAS-Token. Entfernt (Audit Paket 4).
-// Alle Quellen starten PARALLEL — die schnellste Antwort gewinnt.
+// Alle Quellen starten PARALLEL — je Währung gewinnt die schnellste Antwort.
 var RATE_APIS=[
   {
     url:'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/eur.min.json',
@@ -3422,7 +3422,9 @@ var RATE_APIS=[
   }
 ];
 
-function stUpdateRates(onlyCode){
+// onDone gesetzt (Kursabruf im Vermögen): keine eigene Meldung, stattdessen onDone(alleGeladen).
+// Jede Antwort füllt nur noch fehlende Währungen — nicht jede Quelle kennt alle (RSD, BAM, TND).
+function stUpdateRates(onlyCode,onDone){
   var btn=document.getElementById('st-rates-btn');
   if(btn){btn.disabled=true;btn.textContent='Lädt …';}
 
@@ -3433,49 +3435,45 @@ function stUpdateRates(onlyCode){
 
   if(isIOS&&location.protocol==='file:'){
     if(btn){btn.disabled=false;btn.textContent='Kurse aktualisieren';}
-    _showIosRatesHint();
+    if(onDone) onDone(false); else _showIosRatesHint();
     return;
   }
 
-  var done=false;
-  var remaining=RATE_APIS.length;
+  var offen=FP.Store.Currencies.getAll().map(function(c){return c.code;})
+    .filter(function(c){return c!=='EUR'&&(!onlyCode||c===onlyCode);});
+  var done=false, updated=0, letzter=null, remaining=RATE_APIS.length;
 
-  function applyRates(rawRates){
+  function finish(){
     if(done)return;
-    if(!rawRates||Object.keys(rawRates).length<5)return;
     done=true;
-    var rates={};
-    Object.keys(rawRates).forEach(function(k){ rates[k.toUpperCase()]=rawRates[k]; });
-    var all=FP.Store.Currencies.getAll();
-    var updated=0;
-    all.forEach(function(c){
-      if(c.code==='EUR')return;
-      if(onlyCode&&c.code!==onlyCode)return;
-      if(rates[c.code]&&rates[c.code]>0){ FP.Store.Currencies.updateRate(c.code,rates[c.code]); updated++; }
-    });
     stRenderCurrencies();
     npUpdateConv();
     if(btn){btn.disabled=false;btn.textContent='Kurse aktualisieren';}
     var msg=onlyCode
-      ?(rates[onlyCode]?'Kurs geladen: 1 EUR = '+rates[onlyCode]+' '+onlyCode:'Kein Kurs für '+onlyCode+' verfügbar')
-      :(updated+' Kurs'+(updated!==1?'e':'')+' aktualisiert');
-    appLog('WÄHRUNG', msg);
-    toast(msg);
+      ?(updated?'Kurs geladen: 1 EUR = '+letzter+' '+onlyCode:'Kein Kurs für '+onlyCode+' verfügbar')
+      :(updated+' Kurs'+(updated!==1?'e':'')+' aktualisiert'+(updated&&offen.length?' · ohne Kurs: '+offen.join(', '):''));
+    if(updated) appLog('WÄHRUNG', msg);
+    if(onDone) onDone(!offen.length);
+    else toast(updated?msg:'Nicht erreichbar – Kurs bitte manuell eingeben.');
   }
 
-  function onFail(){
-    remaining--;
-    if(remaining===0&&!done){
-      done=true;
-      if(btn){btn.disabled=false;btn.textContent='Kurse aktualisieren';}
-      toast('Nicht erreichbar – Kurs bitte manuell eingeben.');
-    }
+  function applyRates(rawRates){
+    if(done||!rawRates)return;
+    var rates={};
+    Object.keys(rawRates).forEach(function(k){ rates[k.toUpperCase()]=rawRates[k]; });
+    offen=offen.filter(function(code){
+      if(!(rates[code]>0)) return true;
+      FP.Store.Currencies.updateRate(code,rates[code]); updated++; letzter=rates[code];
+      return false;
+    });
   }
 
+  if(!offen.length){ finish(); return; }
   RATE_APIS.forEach(function(api){
-    fetch(api.url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    vmFetchWithTimeout(api.url,10000).then(function(r){return r.json();})
      .then(function(data){ applyRates(api.getRates(data)); })
-     .catch(onFail);
+     .catch(function(){})
+     .then(function(){ remaining--; if(!offen.length||remaining===0) finish(); });
   });
 }
 
@@ -4045,9 +4043,10 @@ function esppSaveZyklus(){
 function esppFetchAktKurs(onDone){
   var store=esppEnsure();
   var ticker=store.espp.settings.ticker;
-  if(!ticker){toast('Ticker eintragen');if(onDone)onDone();return;}
+  if(!ticker){toast('Ticker eintragen');if(onDone)onDone(false);return;}
   var apiKey=FP.Store.Settings.getApiKey('alphavantage');
-  if(!apiKey){toast('Kein Alpha Vantage API-Key');if(onDone)onDone();return;}
+  if(!apiKey){toast('Kein Alpha Vantage API-Key');if(onDone)onDone(false);return;}
+  var ok=false;
   var btn=document.getElementById('espp-aktkurs-btn');
   if(btn){btn.disabled=true;btn.textContent='…';}
   var url='https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol='+
@@ -4060,6 +4059,7 @@ function esppFetchAktKurs(onDone){
       var price=d&&d['Global Quote']&&parseFloat(d['Global Quote']['05. price']);
       if(!price) throw new Error('Kein Kurs für '+ticker+' — Ticker prüfen');
       store.espp.settings.aktuellerKursUsd=price;
+      ok=true;
       FP.Store.save();
       appLog('ESPP','✓ Kurs '+ticker+': $'+price.toFixed(2));
       var inp=document.getElementById('espp-aktkurs');
@@ -4072,7 +4072,7 @@ function esppFetchAktKurs(onDone){
     })
     .then(function(){
       if(btn){btn.disabled=false;btn.textContent='↻';}
-      if(onDone) onDone();
+      if(onDone) onDone(ok);
     });
 }
 
@@ -6544,19 +6544,20 @@ function vmRefreshPrices(){
 
   var today=new Date();
   var mm=String(today.getMonth()+1).padStart(2,'0')+'.'+today.getFullYear();
-  var updated=0, failed=[];
+  var updated=0, failed=[], waehrungenOk=false;
 
   // Alpha Vantage: max 1 Anfrage/Sekunde — sequenziell mit 1,5s Abstand
   function fetchNext(i){
     if(i>=assets.length){
       // ESPP-Kurs am Ende mitaktualisieren wenn Ticker vorhanden
       if(esppTicker){
-        esppFetchAktKurs(function(){
+        esppFetchAktKurs(function(esppOk){
+          if(!esppOk) failed.push('ESPP '+esppTicker);
           if(btn){btn.disabled=false;btn.textContent='↻ Kurse aktualisieren';}
           vmRender();
           var msg=updated+' Kurs'+(updated!==1?'e':'')+' aktualisiert';
           if(failed.length) msg+=' · '+failed.length+' fehlgeschlagen';
-          toast(msg+' (inkl. ESPP)');
+          toast(msg+' ('+(esppOk?'inkl. ESPP, ':'')+'Währungen '+(waehrungenOk?'aktuell':'nicht alle geladen')+')');
         });
       } else {
         if(btn){btn.disabled=false;btn.textContent='↻ Kurse aktualisieren';}
@@ -6584,7 +6585,9 @@ function vmRefreshPrices(){
         setTimeout(function(){ fetchNext(i+1); }, 1500);
       });
   }
-  fetchNext(0);
+  // Währungen zuerst: der ESPP-Wert in Euro hängt am Dollarkurs. Scheitert der Abruf, laufen die Kurse trotzdem.
+  if(btn) btn.textContent='Lädt Währungen …';
+  stUpdateRates(null,function(ok){ waehrungenOk=ok; fetchNext(0); });
 }
 
 function vmInit(){ vmBuildOwnerLabel(); vmRender(); }

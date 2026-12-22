@@ -5,6 +5,8 @@ const fs = require('fs'), vm = require('vm'), path = require('path');
 const [storePath, dataPath] = process.argv.slice(2);
 const raw = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
 const rawStore = raw.store || raw;
+// Echte Einnahmen raus: die Fälle unten legen eigene an. Mit echten prüft konsistenz.js.
+if (Array.isArray(rawStore.incomes)) rawStore.incomes = [];
 const src = fs.readFileSync(storePath, 'utf8');
 
 function fresh(mutate, mem) {

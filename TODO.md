@@ -4,6 +4,15 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
 
 ---
 
+## 🆕 Währungen beim Kursabruf mitladen (22.12.2026, `?v=20261222a`)
+- Nutzer-Wunsch: „Kurse aktualisieren“ im Vermögen lädt zuerst die Währungen (ESPP-Wert stimmte wegen altem Dollarkurs nicht).
+- Dazu behoben: Kurse mit 4 statt 2 Stellen; Gesamtwert rechnete bis zum nächsten Zeichnen mit dem alten Dollarkurs; gab die schnellste
+  Quelle nur einen Teil der Währungen her (RSD, BAM), blieben die anderen still alt; Meldung behauptete „inkl. ESPP“ auch bei Fehler.
+- Prüfung `kurse.js`.
+- [ ] Sichtkontrolle durch den Nutzer.
+
+---
+
 ## 🆕 „Kündbar bis“ + „Nächste Fristen“ (18.12.2026, `?v=20261218a`) — veröffentlicht, Sichtkontrolle auf dem iPhone offen
 - Nutzer-OK für Variante (a): eigener kleiner Schritt vor Umbau-Schritt 4, Liste oben auf der Seite Fixkosten. Nur Anzeige, keine Erinnerung.
 - **Feld** im Formular (Stift und „+ Hinzufügen“), „Frist entfernen“. **Liste** zwischen Kacheln und Jahresleiste: früheste oben, vergangene
@@ -14,6 +23,19 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
 - [x] Nutzer-Freigabe zum Veröffentlichen (18.12.2026).
 - [ ] Sichtkontrolle auf dem iPhone, vor allem das Datumsfeld.
 - [ ] Nutzer trägt seine Fristen selbst ein.
+
+---
+
+## 📝 Werte aktualisieren + kleine Korrekturen (16.12.2026) — offen
+- [ ] Nutzer: persönliche Werte in der App aktualisieren — Liste liegt **privat** (nicht in diesem öffentlichen Repo):
+      OneDrive, Ordner `Finanzen App`, Datei `TODO_App-Daten.md`.
+  - [x] Geburtsdatum von Person 1 korrigieren (Einstellungen → Stammdaten & Partner) — richtiges Datum: private Liste, Punkt 1.
+- [ ] Gehalt-Tab (`ghRenderStats`): „Ø/Monat“ durch die Zahl der erfassten Monate teilen statt immer durch 12 — im laufenden Jahr
+      ist der Durchschnitt sonst zu niedrig. Leere Monate (Brutto und Netto 0) nicht mitzählen.
+- [ ] Gehalt-Tab, Karte „Netto inkl. Bonus“: „Ø …/Monat regulär“ enthält den Bonus, wenn er im Netto-Gehalt statt im Feld für das
+      Bonus-Netto erfasst ist. Text oder Berechnung korrigieren.
+- [ ] Rentenwert-Standard 40,79 € → 42,52 € (gilt seit 01.07.2026): `store.js` (`rentenwertWest`, beide Profile), Ersatzwerte in
+      `app.js`, Platzhalter in `index.html`, dazu die Jahres-Prüfliste `jaehrliche_pruefung.md`.
 
 ---
 

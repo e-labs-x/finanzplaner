@@ -40,7 +40,14 @@
       S.salary.person_2[m] = { grossSalary: 2000, netSalary: 1234.56, grossBonus: 0, netBonus: 0, note: '' };
       var p1 = (S.salary.person_1 && S.salary.person_1[m] && S.salary.person_1[m].netSalary) || 0;
       var home = FP.Calculator.getMonthSummary(mm, y).netSalary;
-      check('Home/Budget-Einnahmen = beide Gehälter', cent(home) === cent(p1 + 1234.56), home + ' statt ' + (p1 + 1234.56));
+      // Weitere Einnahmen aus den echten Daten unabhängig von der App nachrechnen
+      var key = function (x) { return x.split('.')[1] + x.split('.')[0]; };
+      var weitere = (S.incomes || []).reduce(function (s, i) {
+        var gilt = i.kind === 'einmalig' ? i.validFrom === m : key(i.validFrom) <= key(m) && (!i.validUntil || key(m) <= key(i.validUntil));
+        return s + (gilt ? i.amount : 0);
+      }, 0);
+      var sollEin = p1 + 1234.56 + weitere;
+      check('Home/Budget-Einnahmen = beide Gehälter + weitere Einnahmen', cent(home) === cent(sollEin), home + ' statt ' + sollEin);
       cfY = y; var cf = cfGetData()[mm - 1];
       var cfInc = cf && (cf.inc != null ? cf.inc : cf.income);
       check('Cashflow-Einnahmen = Home', cent(cfInc) === cent(home), cfInc + ' / ' + home);
