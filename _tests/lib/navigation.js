@@ -56,6 +56,7 @@
         if (m.indexOf('Budget-Aufteilung') < 0) errs.push('alt: Budget-Aufteilung fehlt im Einstellungsmenü');
         if (m.indexOf('bisherige Navigation') < 0) errs.push('alt: Menüpunkt Navigation zeigt nicht „bisherige Navigation“');
         if ($('#st-nn').checked) errs.push('alt: Schalter steht auf an');
+        nav('objekte'); obRender(); if (!$('#ob-wrap .ob-view-toggle') || $('#ob-wrap .obc')) errs.push('alt: Objekte-Seite verändert');
         info.push('alte Navigation: 12 Tabs');
       });
     } else {

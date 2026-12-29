@@ -1889,9 +1889,28 @@ body.nn .nn-sub.show::-webkit-scrollbar { display: none; }
 .bl-opt.sub { padding-left: 34px; }
 #m-bl .modal-acts { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); margin: 18px -20px calc(-20px - env(safe-area-inset-bottom)); padding: 12px 20px calc(20px + env(safe-area-inset-bottom)); background: var(--surf); border-top: 1px solid var(--brd2); }
 .bl-sheet-row { display: flex; gap: 10px; margin-top: 14px; }
+/* Objekt-Karten (Schritt 3b Teil 2) */
+body.nn #ob-wrap { max-width: 720px; }
+.obc-bar { display: flex; align-items: center; gap: 8px; }
+.obc-bar .ob-sort-sel { margin-left: auto; min-height: 36px; font-size: 14px; }
+.obc { flex-shrink: 0; padding: 16px; cursor: pointer; }
+.obc-hdr { display: flex; align-items: center; gap: 10px; }
+.obc-ico { display: flex; flex-shrink: 0; width: 22px; color: var(--tx2); }
+.obc-ico svg { width: 20px; height: 20px; }
+.obc-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--tx); overflow-wrap: anywhere; }
+.obc-chev { flex-shrink: 0; font-size: 20px; line-height: 1; color: var(--tx3); }
+.obc-total { margin-top: 8px; font-size: 28px; font-weight: 600; color: var(--tx); font-variant-numeric: tabular-nums; }
+.obc-sub { margin-bottom: 12px; font-size: 12px; color: var(--tx3); }
+.obc-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-size: 14px; color: var(--tx); }
+.obc-cat { width: 112px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obc-track { flex: 1; height: 8px; border-radius: 999px; background: var(--surf2); overflow: hidden; }
+.obc-fill { display: block; height: 100%; border-radius: 999px; }
+.obc-amt { min-width: 64px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pf-wrap:empty { display: none; }
 .pf-seg { display: inline-flex; max-width: 100%; padding: 3px; gap: 2px; background: var(--surf2); border: 1px solid var(--brd); border-radius: var(--r-sm); }
 .pf-seg button { min-height: 32px; padding: 5px 14px; border-radius: var(--r-sm); font-size: 14px; color: var(--tx2); }
+.pf-seg select { min-height: 32px; padding: 5px 10px; border: 0; border-radius: var(--r-sm); background: transparent; font-size: 14px; color: var(--tx2); cursor: pointer; }
+.pf-seg select.on { background: var(--surf); color: var(--tx); font-weight: 600; box-shadow: var(--sh); }
 .pf-seg button.on { background: var(--surf); color: var(--tx); font-weight: 600; box-shadow: var(--sh); }
 .nn-page { max-width: 720px; }
 .nn-page .vm-fsa-card { margin-top: 0; }

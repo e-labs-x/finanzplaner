@@ -113,6 +113,42 @@
         FP.Calculator.householdNetIncome = function () { return 1e7; }; avRender();
         ok('positive Sparquote grün', getComputedStyle($('.av-kpi-spar .cf-kpi-val')).color === col('var(--green)'));
         FP.Calculator.householdNetIncome = sal; avRender();
+        nav('objekte');
+      },
+      function () {
+        // ── Objekt-Karten (Teil 2): Summen gegen Rohdaten, Kategorien ergeben die Summe ──
+        function e0(s) { return num((s || '').replace(/\./g, '')); }
+        function cards(name, f) {
+          var with_ = S.objects.filter(function (o) { return o.status !== 'archiviert' && T.some(function (t) { return t.objectId === o.id && f(t); }); });
+          var C = $$('#ob-wrap .obc');
+          ok(name + ': Anzahl Karten', C.length === with_.length, C.length + ' statt ' + with_.length);
+          C.forEach(function (c) {
+            var o = S.objects.filter(function (x) { return c.getAttribute('onclick').indexOf("'" + x.id + "'") >= 0; })[0];
+            var l = T.filter(function (t) { return t.objectId === o.id && f(t); }), s = sum(l);
+            ok(name + ' ' + o.type + ': Summe', Math.abs(e0(c.querySelector('.obc-total').textContent) - s) <= 0.51, c.querySelector('.obc-total').textContent + ' statt ' + s.toFixed(2));
+            var k = [].slice.call(c.querySelectorAll('.obc-amt')).reduce(function (a, x) { return a + e0(x.textContent); }, 0);
+            ok(name + ' ' + o.type + ': Balken ergeben die Summe', Math.abs(k - s) <= 2.6, k + ' / ' + s.toFixed(2));
+            var sub = c.querySelector('.obc-sub').textContent;
+            ok(name + ' ' + o.type + ': Buchungen', sub.indexOf(' ' + l.length + ' Buchung') >= 0, sub);
+            ok(name + ' ' + o.type + ': Ø nur bei Nicht-Reisen', (sub.indexOf('Ø') >= 0) === (o.type !== 'reise'), sub);
+          });
+          ok(name + ': kein Querlauf', $('#p-objekte').scrollWidth <= $('#p-objekte').clientWidth);
+        }
+        cards('Karten Gesamt', function () { return true; });
+        ok('leere Objekte in kurzer Liste', $$('#ob-wrap .av-cd-tx').length === S.objects.length - $$('#ob-wrap .obc').length);
+        obSetYear(Y); cards('Karten Jahr', function (t) { return ym(t).indexOf(Y) === 0; }); obSetYear('');
+        ['amount', 'name', 'type', 'date'].forEach(function (b) { obSetSort(b); ok('Sortierung ' + b, $$('#ob-wrap .obc').length > 0); });
+        var tot = (obSetSort('amount'), $$('#ob-wrap .obc-total').map(function (e) { return e0(e.textContent); }));
+        ok('nach Betrag absteigend', tot.every(function (v, i) { return !i || tot[i - 1] >= v; }), tot.join()); obSetSort('date');
+        // archiviert → nicht mehr als Karte, aber in der Liste „Archiviert“
+        var a = S.objects.filter(function (o) { return T.some(function (t) { return t.objectId === o.id; }); })[0], was = a.status, n0 = $$('#ob-wrap .obc').length;
+        a.status = 'archiviert'; obRender(); ok('archiviert: keine Karte, aber auffindbar', $$('#ob-wrap .obc').length === n0 - 1 && $('#ob-wrap').textContent.indexOf('Archiviert') >= 0); a.status = was; obRender();
+        // Karte → Einzelansicht → Buchung bearbeiten → Summe neu
+        $('#ob-wrap .obc').click(); var row = $('#ob-wrap .av-cd-tx[onclick]'); ok('Einzelansicht mit antippbaren Buchungen', !!row);
+        var tx = FP.Store.Transactions.getById(row.getAttribute('onclick').match(/'(.+)'/)[1]), b0 = num($('.ob-detail-total').textContent), neg = tx.amount < 0;
+        row.click(); $('#etx-amt').value = (Math.abs(tx.amount) + 5).toFixed(2); etxSave();
+        ok('Einzelansicht nach Bearbeiten neu', near(num($('.ob-detail-total').textContent), b0 + (neg ? -5 : 5)), b0 + ' -> ' + $('.ob-detail-total').textContent);
+        obBack(); ok('Zurück zeigt die Karten', $$('#ob-wrap .obc').length === n0);
         nav('liste');
       }
     ], i = 0;

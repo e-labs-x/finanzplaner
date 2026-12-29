@@ -1557,6 +1557,7 @@ function etxSave() {
   _etxId = null;
   renderEntries();
   blRefresh();
+  if (NN_ON && document.getElementById('p-objekte').classList.contains('active')) obRender();
   if (document.getElementById('p-auswertung') && document.getElementById('p-auswertung').classList.contains('active')) avRender();
 }
 
@@ -2518,7 +2519,93 @@ function obRender(){
   else              obRenderGrid();
 }
 
+/* ── Objekt-Karten der neuen Navigation (Schritt 3b Teil 2, 29.12.2026) ──
+   Je Objekt eine Karte: Summe, Ø/Monat (Reisen: Zeitraum), größte Kategorien. Zeitraum „Gesamt“ oder ein Jahr.
+   Nur Ansicht; Einzelansicht, Anlegen, Archivieren wie bisher. Alte Navigation: weiter Kacheln/Liste. */
+var obYear='';           // '' = Gesamt, sonst 'JJJJ' (gilt bis zum Neuladen)
+function obSetYear(y){obYear=y;obRenderGrid();}
+function obEur0(v){return (v<0?'+ ':'')+Math.abs(Math.round(v)).toLocaleString('de-DE')+' €';}   // Erstattung mit „+“
+function obCardData(o){
+  var s=FP.Calculator.getObjectSummary(o.id),cats={},by={};
+  FP.Store.Categories.getAll().forEach(function(c){cats[c.id]=c;});
+  var txs=(s?s.txs:[]).filter(function(t){return !obYear||t.date.split('.')[1]===obYear;});
+  var months=txs.map(function(t){return t.date.split('.').reverse().join('-');}).sort(),total=0;
+  txs.forEach(function(t){
+    var c=cats[t.categoryId],k=c?c.id:'_uncat';
+    if(!by[k])by[k]={name:c?c.name:'Ohne Kategorie',color:c&&c.color||'var(--cat-slate)',sum:0};
+    by[k].sum+=Number(t.amount);total+=Number(t.amount);
+  });
+  var rows=Object.keys(by).map(function(k){return by[k];}).filter(function(r){return Math.abs(r.sum)>=0.005;})
+    .sort(function(a,b){return Math.abs(b.sum)-Math.abs(a.sum);});
+  // Mehr als vier Kategorien: die drei größten + „Übrige“ (zusammen immer die Summe der Karte)
+  if(rows.length>4)rows=rows.slice(0,3).concat({name:'Übrige',color:'var(--cat-slate)',sum:rows.slice(3).reduce(function(a,r){return a+r.sum;},0)});
+  return {o:o,total:total,count:txs.length,first:months[0]||'',last:months[months.length-1]||'',rows:rows};
+}
+function obMonths(d){
+  // Monate für den Ø: ab der ersten Buchung bis zur letzten (Gesamt) bzw. bis Jahresende/heute (Jahr)
+  var n=function(s){var p=s.split('-');return p[0]*12+ +p[1];},now=new Date();
+  if(!obYear)return n(d.last)-n(d.first)+1;
+  var end=Math.min(obYear*12+12,Math.max(n(d.last),now.getFullYear()*12+now.getMonth()+1));
+  return end-n(d.first)+1;
+}
+function obPeriodTxt(d){
+  var mon=function(m){return new Date(2000,m-1,1).toLocaleDateString('de-DE',{month:'long'});};
+  var a=d.first.split('-'),b=d.last.split('-'),A=mon(a[1])+' '+a[0],B=mon(b[1])+' '+b[0];
+  return d.first===d.last?A:(a[0]===b[0]?mon(a[1]):A)+' bis '+B;
+}
+function obCardHtml(d){
+  var max=d.rows.reduce(function(m,r){return Math.max(m,Math.abs(r.sum));},0)||1;
+  return '<div class="av-cd-card obc" onclick="obSelect(\''+esc(d.o.id)+'\')">'+
+    '<div class="obc-hdr"><span class="obc-ico">'+(OBJ_ICONS[d.o.type]||esc(d.o.icon||''))+'</span><span class="obc-name">'+esc(d.o.name)+'</span><span class="obc-chev">›</span></div>'+
+    '<div class="obc-total">'+obEur0(d.total)+'</div>'+
+    '<div class="obc-sub">'+(d.o.type==='reise'?obPeriodTxt(d):'Ø '+obEur0(d.total/obMonths(d))+' im Monat')+' · '+d.count+' Buchung'+(d.count===1?'':'en')+'</div>'+
+    d.rows.map(function(r){
+      return '<div class="obc-row"><span class="obc-cat">'+esc(r.name)+'</span>'+
+        '<span class="obc-track"><span class="obc-fill" style="width:'+Math.max(2,Math.abs(r.sum)/max*100).toFixed(1)+'%;background:'+esc(r.color)+'"></span></span>'+
+        '<span class="obc-amt"'+(r.sum<0?' style="color:var(--green)"':'')+'>'+obEur0(r.sum)+'</span></div>';
+    }).join('')+'</div>';
+}
+function obCardSort(l){
+  var by=obS.sortBy,name=function(a,b){return a.o.name.localeCompare(b.o.name,'de');};
+  if(by==='name')return l.sort(name);
+  if(by==='type')return l.sort(function(a,b){return (OB_TYPE_LABEL[a.o.type]||a.o.type).localeCompare(OB_TYPE_LABEL[b.o.type]||b.o.type,'de')||name(a,b);});
+  if(by==='amount')return l.sort(function(a,b){return b.total-a.total;});
+  if(by==='date')return l.sort(function(a,b){return b.last.localeCompare(a.last);});   // zuletzt gebucht zuerst
+  return l;
+}
+function obRenderCards(){
+  var el=document.getElementById('ob-wrap');if(!el)return;
+  var objs=FP.Store.Objects.getAll(),ids={},ys={};
+  objs.forEach(function(o){ids[o.id]=1;});
+  FP.Store.Transactions.getAll().forEach(function(t){if(t.objectId&&ids[t.objectId])ys[t.date.split('.')[1]]=1;});
+  var years=Object.keys(ys).sort().reverse();
+  if(obYear&&!ys[obYear])obYear='';
+  var head='<div class="obc-bar">'+
+    '<div class="pf-seg"><button class="'+(obYear?'':'on')+'" onclick="obSetYear(\'\')">Gesamt</button>'+
+      '<select class="'+(obYear?'on':'')+'" aria-label="Jahr" onchange="obSetYear(this.value)"><option value=""'+(obYear?'':' selected')+'>Jahr</option>'+
+      years.map(function(y){return '<option value="'+esc(y)+'"'+(y===obYear?' selected':'')+'>'+esc(y)+'</option>';}).join('')+'</select></div>'+
+    '<select class="ob-sort-sel" aria-label="Sortierung" onchange="obSetSort(this.value)">'+
+      ['date:Zuletzt','amount:Betrag','name:Name','type:Typ'].map(function(s){var p=s.split(':');return '<option value="'+p[0]+'"'+(obS.sortBy===p[0]?' selected':'')+'>'+p[1]+'</option>';}).join('')+'</select>'+
+    '<button class="bl-chip on" onclick="obNew()">+ Neu</button></div>';
+  if(!objs.length){
+    el.innerHTML=head+'<div class="ph"><div class="ph-ico">'+OBJ_ICONS.fahrzeug+'</div><div class="ph-title">Noch keine Objekte</div><div class="ph-sub">Fahrzeuge, Reisen, Projekte — tippe auf + Neu</div></div>';
+    return;
+  }
+  function small(l,title){
+    return l.length?'<div class="ob-sec-lbl">'+title+'</div><div class="av-cd-card">'+l.map(function(d){
+      return '<div class="av-cd-tx" onclick="obSelect(\''+esc(d.o.id)+'\')"><div class="av-cd-tx-lbl"><div class="av-cd-tx-name">'+esc(d.o.name)+'</div></div>'+
+        (d.count?'<div class="av-cd-tx-amt">'+obEur0(d.total)+'</div>':'')+'<span class="obc-chev">›</span></div>';
+    }).join('')+'</div>':'';
+  }
+  var all=obCardSort(objs.map(obCardData)),act=all.filter(function(d){return d.o.status!=='archiviert';});
+  el.innerHTML=head+
+    act.filter(function(d){return d.count;}).map(obCardHtml).join('')+
+    small(act.filter(function(d){return !d.count;}),'Ohne Buchungen'+(obYear?' '+esc(obYear):''))+
+    small(all.filter(function(d){return d.o.status==='archiviert';}),'Archiviert');
+}
+
 function obRenderGrid(){
+  if(NN_ON){obRenderCards();return;}
   var el=document.getElementById('ob-wrap');
   if(!el)return;
   var objs=FP.Store.Objects.getAll();
@@ -2605,7 +2692,7 @@ function obRenderDetail(id){
       var lbl=tx.rawName||(c?c.name:'—');
       var subP=[c?c.name:null, tx.note||null].filter(Boolean);
       var ref=tx.amount<0;
-      return '<div class="av-cd-tx">'+
+      return '<div class="av-cd-tx"'+(NN_ON?' onclick="editTx(\''+esc(tx.id)+'\')"':'')+'>'+
         '<div class="av-cd-tx-lbl">'+
           '<div class="av-cd-tx-name">'+(ref?'<span style="color:var(--green);font-size:12px;font-weight:600;margin-right:4px">ERSTATTUNG</span>':'')+esc(lbl)+'</div>'+
           (subP.length?'<div class="av-cd-tx-note">'+esc(subP.join(' · '))+'</div>':'')+

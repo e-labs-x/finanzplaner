@@ -14,7 +14,12 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
   rot, sobald echte Daten einen Ruhestandsplan enthielten (App selbst war richtig).
 - [x] Platz der Liste: Nutzer-Entscheid 29.12. = Auswertung (wie schon am 27.11.), nicht Buchungen wie im Konzept.
 - [x] Freigabe zum Veröffentlichen (29.12.2026).
-- [ ] Sichtkontrolle auf dem iPhone. Danach Teil 2: Objekte-Karten.
+- [x] Sichtkontrolle: Nutzer „passt“ (29.12.2026).
+- [x] Teil 2: Objekte-Karten gebaut (`?v=20261229c`, `obRenderCards` in app.js, nur neue Navigation): Summe, Ø/Monat (Reisen: Zeitraum), drei größte
+  Kategorien + Übrige, „Gesamt“ oder ein Jahr, Sortierung (Standard: zuletzt gebucht), ohne Buchungen/archiviert als kurze Liste; Buchungen in der
+  Einzelansicht antippbar. Prüfung in `liste.js` gegen Rohdaten. Rückweg: Zeile `if(NN_ON){obRenderCards();return;}` in `obRenderGrid` entfernen.
+- [x] Teil 2: Freigabe zum Veröffentlichen (29.12.2026).
+- [ ] Teil 2: Sichtkontrolle auf dem iPhone.
 
 ---
 

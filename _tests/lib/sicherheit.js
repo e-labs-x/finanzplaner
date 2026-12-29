@@ -95,6 +95,7 @@
     });
     ['zeit', 'kat', 'obj', 'person'].forEach(function (k) { add('Listenfilter ' + k, function () { blOpen(k); closeM('m-bl'); }); });
     add('Listenfilter gewaehlt', function () { S.categories.forEach(function (c) { blS.cats = [c.id]; blRender(); }); blS.cats = []; S.objects.forEach(function (o) { blObj(o.id); }); blReset(); });
+    add('Objekt-Karten', function () { nav('objekte'); obRenderCards(); S.objects.forEach(function (o) { o.status = o.status === 'archiviert' ? 'aktiv' : 'archiviert'; }); obRenderCards(); S.objects.forEach(function (o) { o.status = o.status === 'archiviert' ? 'aktiv' : 'archiviert'; }); });
     add('Naechste Fristen alle', function () { nav('fixkosten'); fkToggleDeadlines(); if (!document.querySelector('#fk-deadlines .fk-dl-row')) errs.push('Naechste Fristen: keine Zeile'); });
     add('Frist Formular', function () { fkOpenEdit(S.recurring[0].id); closeM('m-fk'); });
     add('Vorlage loeschen fragt', function () {
