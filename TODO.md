@@ -24,6 +24,19 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
 
 ---
 
+## 🆕 Ruhestandsrechner Schritt 1: Rechenteil (29.12.2026, `?v=20261229e`) — live, unsichtbar
+- Neue Datei `ruhestand.js` (reine Funktionen, ohne private Zahlen): Verlauf je Monat, Erfolgsquote mit Band, sichere Ausgaben.
+- Steuertarif, Besteuerungs-/Ertragsanteil und Beitragssätze dorthin verschoben; `store.js` ruft sie auf. `calcRente` vorher/nachher identisch.
+- Nebenbei: Beitragsbemessungsgrenze Krankenkasse war noch 2025 (5.512,50 → 5.812,50 €), Hinweistexte nannten 505 statt 565 €.
+- Prüfung `ruhestand.test.js` (erfundener Haushalt, Datenschutz, App läuft auch ohne die Datei). Abgleich mit dem Bericht privat in OneDrive: 13 Fälle centgenau.
+- Bekannte Vereinfachungen: Spar-Betrag bis zum Aufhören gilt fest, auch wenn der Partner vorher aufhört; Studienkosten zählen erst nach dem Aufhören;
+  Steuer auf die Vorabpauschale wird nicht jährlich abgezogen; Tarif wächst mit der Inflation.
+- [x] Freigabe zum Veröffentlichen (29.12.2026).
+- [ ] Schritt 2: neue Felder im Ruhestandsplan + `Calculator.ruhestandInput()` (Store → Eingabe). Vor Schritt 3 Rechenzeit auf dem iPhone messen.
+- [ ] Januar 2027: Werte 2027 eintragen (Tarif, Beitragsgrenzen), siehe `jaehrliche_pruefung.md`.
+
+---
+
 ## 🆕 Rente-Tab: Rechenfehler behoben (29.12.2026, `?v=20261229a`) — Schritt 0 des Ruhestandsrechners
 - Betriebsrente, Rürup, weitere Renten und Einmalzahlungen: Vertragsbetrag gilt in Euro des Auszahlungsjahres → Umrechnung in heutige Kaufkraft.
 - Steuertarif 2026 (vorher 2025), Ertragsanteil-Tabelle vollständig, Rürup-Hinweis nutzt dieselbe Funktion wie die Rechnung.

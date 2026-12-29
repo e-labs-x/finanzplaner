@@ -45,13 +45,13 @@ try {
   # --- 2. App-Kopie mit Testseiten ----------------------------------------
   $app = Join-Path $work 'app'
   New-Item -ItemType Directory -Path $app | Out-Null
-  foreach ($f in 'index.html', 'style.css', 'store.js', 'app.js', 'tests.html') { Copy-Item (Join-Path $repo $f) $app }
+  foreach ($f in 'index.html', 'style.css', 'ruhestand.js', 'store.js', 'app.js', 'tests.html') { Copy-Item (Join-Path $repo $f) $app }
   Copy-Item (Join-Path $repo 'vendor') $app -Recurse
   Copy-Item (Join-Path $lib '*.js') $app
   [IO.File]::WriteAllText((Join-Path $app 'data.js'), 'window.__REAL=' + [IO.File]::ReadAllText($dataFile) + ';', $utf8)
   $index = [IO.File]::ReadAllText((Join-Path $app 'index.html'))
-  $cut = $index.IndexOf('<script src="store.js')
-  if ($cut -lt 0) { throw 'index.html: Einbindung von store.js nicht gefunden' }
+  $cut = $index.IndexOf('<script src="ruhestand.js')
+  if ($cut -lt 0) { throw 'index.html: Einbindung von ruhestand.js nicht gefunden' }
   function Write-Page([string]$name, [string]$inject) {
     [IO.File]::WriteAllText((Join-Path $app $name), $index.Substring(0, $cut) + $inject + "`n" + $index.Substring($cut), $utf8)
   }
@@ -96,8 +96,15 @@ try {
   foreach ($s in $szen) { $runs += Start-Page ('sync_' + $s) ('sync.html?sc=' + $s) 90000 }
 
   # --- 4. Node: Store-Regeln gegen echte Daten (laeuft waehrenddessen), jede lib\*.test.js ---
+  # Die Tests laden eine Datei: ruhestand.js + store.js in der Reihenfolge der Seite. Eigener Ordner, damit die Seiten unberuehrt bleiben.
+  $nodeApp = Join-Path $work 'node'
+  New-Item -ItemType Directory -Path $nodeApp | Out-Null
+  $rh = [IO.File]::ReadAllText((Join-Path $app 'ruhestand.js')); $st = [IO.File]::ReadAllText((Join-Path $app 'store.js'))
+  [IO.File]::WriteAllText((Join-Path $nodeApp 'store.js'), $rh + "`n" + $st, $utf8)
+  Copy-Item (Join-Path $app 'store.js') (Join-Path $nodeApp 'store-allein.js')
+  Copy-Item (Join-Path $app 'ruhestand.js') $nodeApp; Copy-Item (Join-Path $app 'app.js') $nodeApp
   foreach ($tf in Get-ChildItem (Join-Path $lib '*.test.js') | Sort-Object Name) {
-    $nodeOut = & node $tf.FullName (Join-Path $app 'store.js') $dataFile 2>&1
+    $nodeOut = & node $tf.FullName (Join-Path $nodeApp 'store.js') $dataFile 2>&1
     $nodeExit = $LASTEXITCODE
     $sumLine = ($nodeOut | Where-Object { "$_" -like 'SUMMARY*' }) -join ''
     $fails = ($nodeOut | Where-Object { "$_" -like 'FAIL*' }) -join ' | '

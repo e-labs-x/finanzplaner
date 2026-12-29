@@ -2610,58 +2610,14 @@ const BackupManager = {
 // CALCULATOR — Alle Berechnungen (kein UI-Code)
 // ═══════════════════════════════════════════════════════════════
 
-// ── Deutsche Einkommensteuer 2026, Grundtarif § 32a Abs. 1 EStG (gesetze-im-internet.de, geprüft 26.12.2026) ──
-// Bei der jährlichen Prüfung ALLE Zahlen der Formel tauschen, nicht nur den Grundfreibetrag.
-function rpCalcIncomeTax(zvE, isSplit) {
-  if (isSplit) return 2 * rpCalcIncomeTax(zvE / 2, false);
-  if (zvE <= 0)       return 0;
-  if (zvE <= 17799)  { const y = (zvE - 12348) / 10000; return y <= 0 ? 0 : (914.51 * y + 1400) * y; }
-  if (zvE <= 69878)  { const z = (zvE - 17799) / 10000; return (173.10 * z + 2397) * z + 1034.87; }
-  if (zvE <= 277825)   return 0.42 * zvE - 11135.63;
-  return 0.45 * zvE - 19470.38;
-}
-
-// Besteuerungsanteil § 22 Nr. 1 S. 3 a) aa) EStG nach Wachstumschancengesetz 2024 (Dezimalbruch):
-//   2005→50%, +2%/Jahr bis 2020 (80%), 2021/22 +1%/Jahr (81/82%),
-//   ab 2023 +0,5%/Jahr (2023=82,5%, 2026=84%) → 100% erst 2058.
-function besteuerungsanteil(jahr) {
-  return jahr >= 2058 ? 1.0
-       : jahr >= 2023 ? Math.min(1.0, 0.825 + (jahr - 2023) * 0.005)
-       : jahr >= 2021 ? 0.80 + (jahr - 2020) * 0.01
-       : jahr >  2005 ? Math.min(0.80, 0.50 + (jahr - 2005) * 0.02)
-       : 0.50;
-}
-// Ertragsanteil privater Renten § 22 Nr. 1 S. 3 a) bb) EStG in % nach Alter bei Rentenbeginn (geprüft 29.12.2026).
-// Eingabefeld beginnt bei 50; jünger wird wie 50 gerechnet, älter als 77 wie 77.
-function ertragsanteil(alter) {
-  const T = [[50,30],[52,29],[53,28],[54,27],[56,26],[57,25],[58,24],[59,23],[61,22],[62,21],[63,20],[64,19],[66,18],
-             [67,17],[68,16],[70,15],[71,14],[73,13],[74,12],[75,11]];
-  const t = T.find(x => alter <= x[0]);
-  return t ? t[1] : 10;
-}
-
-// ── Sozialversicherungs-/Steuer-Stammwerte (gesetzlich fix, Stand 2026) ──────
-// R13: Zentrale Wahrheitsquelle. Beim jährlichen Update NUR hier ändern — diese
-// Werte waren früher in rpCalcNetAmounts und im KV-Lücken-Block mehrfach hartkodiert.
-// Hinweis: Der individuell pflegbare KV-Zusatzbeitrag liegt NICHT hier, sondern in
-// retirement.assumptions.kvZusatzbeitrag (Nutzer-editierbar).
-const SV_SAETZE = {
-  kvAllgemein:             14.6,    // allg. KV-Beitragssatz § 241 SGB V (%)
-  pvBasis:                 3.6,     // PV-Basissatz § 55 SGB XI (%)
-  pvKinderlosZuschlag:     0.6,     // Zuschlag für Kinderlose ab 23 J. (%)
-  pvKindAbschlag:          0.25,    // Abschlag je Kind ab dem 2., max. bis 5. Kind (%)
-  kvFreibetragBav:         197.75,  // Freibetrag Versorgungsbezüge § 226 SGB V (1/20 Bezugsgröße, €/Monat)
-  werbungskostenPauschale: 102,     // § 9a Abs. 1 Nr. 3 EStG (€/Jahr, pro Person)
-};
-
-// PV-Beitragssatz nach Kinderzahl (§ 55 SGB XI) als Dezimalbruch.
-// 0 K=4,2 / 1=3,6 / 2=3,35 / 3=3,10 / 4=2,85 / 5+=2,60 (%)
-function pvSatzNachKindern(kinderAnzahl) {
-  const k = kinderAnzahl || 0;
-  if (k === 0) return (SV_SAETZE.pvBasis + SV_SAETZE.pvKinderlosZuschlag) / 100;
-  const abschlaege = Math.min(Math.max(0, k - 1), 4);  // ab 2. Kind, max. bis 5. Kind
-  return (SV_SAETZE.pvBasis - abschlaege * SV_SAETZE.pvKindAbschlag) / 100;
-}
+// ── Steuertarif, Besteuerungs-/Ertragsanteil und Beitragssätze stehen in ruhestand.js (wird vorher geladen) ──
+// Eine Wahrheit für Seite und Web Worker, hier keine Kopie. Der Zugriff passiert bewusst erst beim Rechnen: Lädt ein Gerät
+// kurz nach einem Update noch das alte index.html, fehlt ruhestand.js — dann fällt nur der Rente-Tab aus, nicht die App.
+function rpCalcIncomeTax(zvE, isSplit)   { return FPRuhestand.einkommensteuer(zvE, isSplit); }
+function besteuerungsanteil(jahr)        { return FPRuhestand.besteuerungsanteil(jahr); }
+function ertragsanteil(alter)            { return FPRuhestand.ertragsanteil(alter); }
+function pvSatzNachKindern(kinderAnzahl) { return FPRuhestand.pvSatzNachKindern(kinderAnzahl); }
+const SV_SAETZE = typeof FPRuhestand === 'undefined' ? {} : FPRuhestand.SV_SAETZE;
 
 // ── Netto-Berechnung aller Rentenquellen (GKV, aktuelles Recht 2026) ─────────
 // type: 'gesetzlich' | 'betriebsrente' | 'ruerup' | 'bav' | 'privat'
@@ -3682,7 +3638,7 @@ const Calculator = {
       } else {
         kvLueckeStatus = 'freiwillig';
         // Freiwillige GKV: Beitrag auf max(tatsächliches Einkommen, Mindest-BMG)
-        const bemessungsgrundlage = Math.max(gkvMindestBmg, Math.min(kvGainMonatlich, 5512.50));
+        const bemessungsgrundlage = Math.max(gkvMindestBmg, Math.min(kvGainMonatlich, SV_SAETZE.kvBbgMonat));
         const kvZusatzFreiw = assumptions.kvZusatzbeitrag != null ? assumptions.kvZusatzbeitrag : 2.9;
         const kinderAnzahl  = store.settings && store.settings.kinder ? (store.settings.kinder.anzahl||0) : 0;
         const pvSatzFreiw   = pvSatzNachKindern(kinderAnzahl);  // zentral, §55 SGB XI (R13)

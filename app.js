@@ -5844,7 +5844,7 @@ function rpCollectWarnings(r, skipDepot) {
   if (!skipDepot && r.depotStart <= 0 && r.monthlySavings <= 0)
     w.push('Kein Depot und kein Sparplan erfasst — Depot bei Rente wird als 0 € berechnet.');
   if (r.kvLueckeJahre > 0 && r.kvLueckeStatus === 'freiwillig')
-    w.push('Krankenversicherungs-Lücke: ' + r.kvLueckeJahre + ' Jahre freiwillige gesetzliche Krankenversicherung geschätzt (~' + eur(r.kvFreiwilligKosten) + '/Monat). Gewinnanteil der Entnahme (~' + eur(r.kvGainMonatlich) + '/Monat) überschreitet die Familienversicherungsgrenze (505 €/Monat).');
+    w.push('Krankenversicherungs-Lücke: ' + r.kvLueckeJahre + ' Jahre freiwillige gesetzliche Krankenversicherung geschätzt (~' + eur(r.kvFreiwilligKosten) + '/Monat). Gewinnanteil der Entnahme (~' + eur(r.kvGainMonatlich) + '/Monat) überschreitet die Familienversicherungsgrenze ('+FPRuhestand.SV_SAETZE.famGrenze+' €/Monat).');
   if (r.kvLueckeJahre > 0 && r.kvStatus === 'pkv')
     w.push('Private Krankenversicherung: ' + r.kvLueckeJahre + ' Jahre Beitrag zur privaten Krankenversicherung im Ruhestand — Kosten bitte in den monatlichen Ausgaben erfassen.');
   return w;
@@ -6234,12 +6234,12 @@ function rpRenderTabRente(r1,r2,store,el) {
         kvHtml='<div style="margin-top:6px;padding:6px 8px;border-radius:var(--r-sm);background:var(--amber-lt,rgba(245,158,11,.08));border:1px solid var(--amber,#F59E0B);font-size:12px;color:var(--tx2)">'+
           '<span style="color:var(--amber);font-weight:600">'+ic('alert')+' Krankenversicherungs-Lücke ('+r.kvLueckeJahre+' Jahre)</span> '+
           'Freiwillige gesetzliche Krankenversicherung geschätzt: <strong>'+eur(r.kvFreiwilligKosten)+'/Monat</strong> · '+
-          'Gewinn-Entnahme ~'+eur(r.kvGainMonatlich)+'/Monat überschreitet Familienversicherungsgrenze (505 €)'+
+          'Gewinn-Entnahme ~'+eur(r.kvGainMonatlich)+'/Monat überschreitet Familienversicherungsgrenze ('+FPRuhestand.SV_SAETZE.famGrenze+' €)'+
           '</div>';
       } else if(r.kvLueckeStatus==='familienversicherung'){
         kvHtml='<div style="margin-top:6px;padding:6px 8px;border-radius:var(--r-sm);background:var(--green-lt,rgba(5,150,105,.08));border:1px solid var(--green-bd,rgba(5,150,105,.2));font-size:12px;color:var(--tx2)">'+
           '<span style="color:var(--green);font-weight:600">✓ Krankenversicherungs-Lücke ('+r.kvLueckeJahre+' Jahre)</span> '+
-          'Familienversicherung möglich · Gewinnanteil ~'+eur(r.kvGainMonatlich)+'/Monat &lt; 505 €'+
+          'Familienversicherung möglich · Gewinnanteil ~'+eur(r.kvGainMonatlich)+'/Monat &lt; '+FPRuhestand.SV_SAETZE.famGrenze+' €'+
           '</div>';
       } else if(r.kvLueckeStatus==='pkv'){
         kvHtml='<div style="margin-top:6px;padding:6px 8px;border-radius:var(--r-sm);background:var(--surf2);border:1px solid var(--brd);font-size:12px;color:var(--tx2)">'+

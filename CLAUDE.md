@@ -1,6 +1,6 @@
 # Finanzplaner — Claude Code Session Guide
 
-**Aktuelle Version:** v12.2 (`FP_VERSION = '12.2.0'`, `STORE_VERSION = 6`) | **Cache-Stand:** `?v=20261229a`
+**Aktuelle Version:** v12.2 (`FP_VERSION = '12.2.0'`, `STORE_VERSION = 6`) | **Cache-Stand:** `?v=20261229e`
 **Letzter Stand:** 18.10.2026 (Audit-Pakete 1, 3, 2: ein Schreibweg, eine Vorlagen-Regel, Sync-Garantien) — gepflegte Aufgabenliste ist `TODO.md`, nicht dieser Guide
 
 ---
@@ -73,6 +73,7 @@ Niemals klein anfangen und hoffen dass es reicht.
 |---|---|
 | `index.html` | Nur HTML-Gerüst, keine Logik |
 | `style.css` | Gesamtes Design-System + alle CSS-Tokens |
+| `ruhestand.js` | Ruhestandsrechner (reine Funktionen) + Steuertarif und Beitragssätze — wird **vor** `store.js` geladen |
 | `store.js` | FP.Store + FP.Calculator — **kein UI-Code** |
 | `app.js` | Gesamte UI-Logik (Tab-Renderer, Event-Handler) + `AzureSync` (Cloud-Sync) |
 | `sw.js` | Service Worker — `CACHE_NAME` muss bei **jedem** Deploy mit `?v=` übereinstimmen |
@@ -104,7 +105,7 @@ Niemals klein anfangen und hoffen dass es reicht.
 
 **Backup vor jeder Session:**
 ```
-Alle 5 Deploy-Dateien (index.html, style.css, store.js, app.js, sw.js) mit Datum
+Alle 6 Deploy-Dateien (index.html, style.css, ruhestand.js, store.js, app.js, sw.js) mit Datum
 in den files-Ordner kopieren:
 C:\Users\enesc\OneDrive\Dokumente\07 Projekte\Claude\Finanzen\Finanzen App\files\
 ```
@@ -122,7 +123,7 @@ außer der Nutzer sagt es ausdrücklich. **Jede Korrektur bekommt eine Prüfung,
 **Nach Änderungen deployen:**
 ```
 cd C:\Users\enesc\finanzplaner-repo
-git add index.html style.css store.js app.js sw.js tests.html TODO.md vendor/
+git add index.html style.css ruhestand.js store.js app.js sw.js tests.html TODO.md vendor/
 git commit -m "Deploy: Finanzplaner vX.Y — Beschreibung"
 git push
 ```
@@ -131,6 +132,7 @@ Nach ~1 Min ist die Live-URL aktualisiert.
 **WICHTIG — Cache-Busting:** Bei jedem Deploy das Datum in den Script/CSS-Tags in `index.html` aktualisieren:
 ```html
 <link rel="stylesheet" href="style.css?v=YYYYMMDD">
+<script src="ruhestand.js?v=YYYYMMDD"></script>
 <script src="store.js?v=YYYYMMDD"></script>
 <script src="app.js?v=YYYYMMDD"></script>
 ```
@@ -210,7 +212,10 @@ Lesen nur über `Store.Retirement.value(feld)`, schreiben nur über `Retirement.
 (jüngere Änderung je Feld gewinnt, Reihenfolge egal). Neues Feld = Regel in `planValid`. Übriges `retirement` kommt beim Zusammenführen weiter vom Server.
 - Welche Anlagen für die Rente zählen: nur `Calculator.vorsorgeItems(personId)` / `vorsorgeSparrate(personId)`. Alter der Kinder: nur `Calculator.kinder()`.
 - Vertragsbeträge (Betriebsrente, Rürup, weitere, Einmalzahlungen) sind Euro des Auszahlungsjahres → `calcRente` rechnet sie in heutige Kaufkraft um.
-- Tarif/Besteuerungsanteil/Ertragsanteil je **eine** Funktion in store.js; bei der Jahresprüfung alle Tarifzahlen tauschen, nicht nur den Grundfreibetrag.
+- **`ruhestand.js`:** Eingabe-Objekt rein, Ergebnis-Objekt raus — kein DOM, kein Store, keine privaten Zahlen, Zeit nur in ganzen Monaten. Einstieg:
+  `FPRuhestand.verlauf(e)`, `.simulieren(e, n, startwert)`, `.sichereAusgaben(e, n, startwert, ziel)`. `store.js` greift erst beim Rechnen darauf zu
+  (fehlt die Datei, fällt nur der Rente-Tab aus). Abgleich mit dem Bericht: `Ruhestand\rechnungen\abgleich_app.js` (OneDrive, privat) — nach jeder Änderung am Rechenweg laufen lassen.
+- Tarif/Besteuerungsanteil/Ertragsanteil/Beitragssätze je **eine** Stelle in ruhestand.js; bei der Jahresprüfung alle Tarifzahlen tauschen, nicht nur den Grundfreibetrag.
 
 **Weitere Einnahmen (seit 08.11.2026, Store v5):** Liste `incomes`, API `FP.Store.Incomes`. Einnahmen des Haushalts
 kommen **nur** aus `Calculator.householdNetIncome` (= `householdSalary` + `otherIncome`) — nie eigene Summen in der UI.

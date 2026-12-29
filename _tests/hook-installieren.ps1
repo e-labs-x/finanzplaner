@@ -9,7 +9,7 @@ $text = @'
 # Nur wenn App- oder Testdateien im Push stecken. Bewusst umgehen: git push --no-verify
 if git rev-parse --abbrev-ref --symbolic-full-name @{u} >/dev/null 2>&1; then
   changed=$(git diff --name-only @{u}..HEAD)
-  if ! echo "$changed" | grep -qE '^(index\.html|style\.css|store\.js|app\.js|sw\.js|tests\.html|_tests/)'; then
+  if ! echo "$changed" | grep -qE '^(index\.html|style\.css|ruhestand\.js|store\.js|app\.js|sw\.js|tests\.html|_tests/)'; then
     echo "Pruefung uebersprungen: keine App-Dateien im Push."
     exit 0
   fi
