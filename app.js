@@ -353,6 +353,9 @@ var AzureSync = (function() {
       rStore[key] = rStore[key].filter(function(e) { return !gone.has(TRASH_TYPE[key] + ':' + e.id); });
     });
     mergeById('savingsPlans');
+    // Ruhestandsplan: je Feld gewinnt die jüngere Änderung (übriges retirement: Server-Stand)
+    var rPlan = rStore.retirement && rStore.retirement.plan, lPlan = lStore.retirement && lStore.retirement.plan;
+    if (rStore.retirement && (rPlan || lPlan)) rStore.retirement.plan = FP.mergePlan(rPlan, lPlan);
     if (lStore.espp && Array.isArray(lStore.espp.zyklen)) {
       if (!rStore.espp) rStore.espp = lStore.espp;
       else { if (!Array.isArray(rStore.espp.zyklen)) rStore.espp.zyklen = []; mergeList(rStore.espp.zyklen, lStore.espp.zyklen); }
@@ -4647,6 +4650,7 @@ function rpRenderMain(){
   var r1=FP.Calculator.calcRente('person_1',rpS.scenarioId);
   var r2=partnerOn?FP.Calculator.calcRente('person_2',rpS.scenarioId):null;
   rpRenderWarnings(store,r1,r2);
+  rpRenderVertragInfo((rpS.person==='person_2'?r2:r1)||r1);
   // Ehegattensplitting: Steuerverteilung korrigieren wenn gemeinsame Veranlagung
   if(partnerOn && r1 && r2 && store.settings.steuerlicheVeranlagung==='gemeinsam'){
     var zvE1=r1.netResult.stpflichtigJahr||0;
@@ -4916,7 +4920,7 @@ function rpRuerupProject(suppressSave){
   var retYear=new Date().getFullYear()+years;
 
   // Besteuerungsanteil §22 Nr. 1a EStG
-  var bA=retYear>=2058?1.0:retYear>2020?Math.min(1.0,0.80+(retYear-2020)*0.005):retYear>2005?Math.min(0.80,0.50+(retYear-2005)*0.02):0.50;
+  var bA=FP.besteuerungsanteil(retYear);
   if(stEl) stEl.textContent='Kohorte '+retYear+': '+Math.round(bA*100)+'% steuerpflichtig (§22 Nr. 1a EStG)';
 
   if(!projEl) return;
@@ -4924,9 +4928,7 @@ function rpRuerupProject(suppressSave){
 
   // Gewichtete Rendite aus Portfolio
   var cr=rpGetClassReturns();
-  var NICHT_DEPOT=['immobilie','sonstiges'];
-  var depot=FP.Calculator.getAssetSummary();
-  var items=depot.items.filter(function(i){return!NICHT_DEPOT.includes(i.type);});
+  var items=FP.Calculator.vorsorgeItems();
   var total=items.reduce(function(s,i){return s+i.value;},0)||1;
   var weightedR=items.reduce(function(s,item){
     var rate=cr[item.type]!==undefined?cr[item.type]:(cr.etf||7);
@@ -4985,9 +4987,7 @@ function rpUpdateWeightedLabel(){
   var el=document.getElementById('rp-rendite-weighted');
   if(!el) return;
   var cr=rpGetClassReturns();
-  var NICHT_DEPOT=['immobilie','sonstiges'];
-  var depot=FP.Calculator.getAssetSummary();
-  var items=depot.items.filter(function(i){return!NICHT_DEPOT.includes(i.type);});
+  var items=FP.Calculator.vorsorgeItems();
   var total=items.reduce(function(s,i){return s+i.value;},0)||1;
   var w=items.reduce(function(s,item){
     var rate=cr[item.type]!==undefined?cr[item.type]:(cr.etf||7);
@@ -5196,12 +5196,6 @@ function rpFillForm(){
 }
 
 
-function rpGetErtragsanteil(age) {
-  if(age<=60)return 22; if(age===61)return 22; if(age===62)return 21;
-  if(age===63)return 20; if(age===64)return 19; if(age<=66)return 18;
-  if(age===67)return 17; if(age===68)return 16; if(age<=70)return 15;
-  if(age===71)return 14; return 13;
-}
 function rpRenderWeitere(){
   var el=document.getElementById('rp-weitere-list');
   if(!el)return;
@@ -5225,7 +5219,7 @@ function rpRenderWeitere(){
     // Ertragsanteil-Info für monatliche private RV
     var eaInfo='';
     if(!isE&&t==='privat'){
-      var ea=rpGetErtragsanteil(startAge);
+      var ea=FP.ertragsanteil(startAge);
       eaInfo='<div style="color:var(--tx3);font-size:12px;margin-top:5px">Ertragsanteil §22 EStG ab Alter '+startAge+': <strong>'+ea+'%</strong> steuerpflichtig · Rest steuerfrei</div>';
     }
     // Steuer-Zeile für einmalig
@@ -5657,23 +5651,12 @@ function rpUpdateSidebarLiveInfo() {
   var info=document.getElementById('rp-ausgaben-avg-info');
   if(info) info.textContent='Ø letzte 12 Monate aus Transaktionen: '+eur(avg)+'/Monat';
   // Depot live info — nach aktiver Person gefiltert (gleiche Logik wie calcRente)
-  var NICHT_DEPOT_LI=['immobilie','sonstiges'];
   var personId=rpS.person||'person_1';
-  var depot=FP.Calculator.getAssetSummary();
-  var depotVal=depot.items
-    .filter(function(i){return!NICHT_DEPOT_LI.includes(i.type);})
-    .filter(function(i){return(i.ownerId||'person_1')===personId||i.ownerId==='joint';})
-    .reduce(function(s,i){return s+(i.ownerId==='joint'?i.value*0.5:i.value);},0);
-  var _spNow=new Date();
-  var store=FP.Store.get();
-  var sp=((store.savingsPlans||[])
-    .filter(function(s){return(s.personId||'person_1')===personId;})
-    .filter(function(s){return!s.validUntil||new Date(s.validUntil)>_spNow;}).reduce(function(s,p){return s+p.monthlyAmount;},0))
-    +(store.assets||[]).filter(function(a){return a.status==='aktiv'&&a.monthlyPlan>0;})
-      .filter(function(a){return(a.ownerId||'person_1')===personId||a.ownerId==='joint';})
-      .reduce(function(s,a){return s+a.monthlyPlan*(a.ownerId==='joint'?0.5:1);},0);
+  var depotVal=FP.Calculator.vorsorgeItems(personId).reduce(function(s,i){return s+i.value;},0);
+  var sp=FP.Calculator.vorsorgeSparrate(personId);
+  rpRenderDepotWahl(personId);
   var depInfo=document.getElementById('rp-depot-live-info');
-  if(depInfo) depInfo.innerHTML='<strong>Vorsorge-Depot (Anteil):</strong> '+eur(depotVal)+' · Sparrate: '+eur(sp)+'/Monat<br><span style="opacity:.7;font-size:12px">= eigene Anlagen + ½ gemeinsame, ohne Immobilien/Sonstiges</span>';
+  if(depInfo) depInfo.innerHTML='<strong>Vorsorge-Depot (Anteil):</strong> '+eur(depotVal)+' · Sparrate: '+eur(sp)+'/Monat<br><span style="opacity:.7;font-size:12px">= eigene Anlagen + ½ gemeinsame, ohne Immobilien, Sonstiges und abgewählte</span>';
   var hdrInfo=document.getElementById('rp-depot-hdr-info');
   if(hdrInfo) hdrInfo.textContent=sp>0?eur(sp)+'/Monat':'';
   // Kinder info
@@ -5682,13 +5665,43 @@ function rpUpdateSidebarLiveInfo() {
   if(kInfo){
     if(!kSet.anzahl){kInfo.textContent='Keine Kinder erfasst. Stammdaten → Einstellungen.';}
     else {
-      var kids=[];
-      if(kSet.anzahl>=1&&kSet.kind1Alter)kids.push('Kind 1: '+kSet.kind1Alter+' Jahre');
-      if(kSet.anzahl>=2&&kSet.kind2Alter)kids.push('Kind 2: '+kSet.kind2Alter+' Jahre');
-      if(kSet.anzahl>=3&&kSet.kind3Alter)kids.push('Kind 3: '+kSet.kind3Alter+' Jahre');
-      kInfo.textContent=kids.join(' · ')||kSet.anzahl+' Kind(er) — Alter bitte in Einstellungen eintragen';
+      var kinder=FP.Calculator.kinder();
+      var kids=kinder.filter(function(k){return k.geb||k.alter;}).map(function(k){return 'Kind '+k.nr+': '+Math.floor(k.alter)+(Math.floor(k.alter)===1?' Jahr':' Jahre');});
+      if(kinder.some(function(k){return!k.geb;})) kids.push('Geburtsmonat in den Einstellungen eintragen, sonst bleibt das Alter stehen');
+      kInfo.textContent=kids.join(' · ')||kSet.anzahl+' Kind(er) — Geburtsmonat bitte in Einstellungen eintragen';
     }
   }
+}
+
+/* ── Anlagen an-/abwählen, die für die Rente zählen (z. B. Kinderdepots weglassen) ── */
+function rpRenderDepotWahl(personId){
+  var el=document.getElementById('rp-depot-wahl');
+  if(!el)return;
+  var items=FP.Calculator.vorsorgeItems(personId,{alle:true});
+  if(!items.length){el.innerHTML='';return;}
+  el.innerHTML='<div class="rp-fl"><span>Zählt für die Rente</span></div>'+items.map(function(i){
+    var an=!FP.Store.Retirement.value('depotAus:'+i.id);
+    return '<label class="rp-dw'+(an?'':' off')+'"><input type="checkbox" data-id="'+esc(i.id)+'"'+(an?' checked':'')+'>'+
+      '<span class="rp-dw-name">'+esc(i.name)+(i.ownerId==='joint'?'<span class="rp-dw-sub">gemeinsam, zählt zur Hälfte</span>':'')+'</span>'+
+      '<span class="rp-dw-val">'+fpEur0(i.value)+'</span></label>';
+  }).join('');
+  el.querySelectorAll('input').forEach(function(c){
+    c.addEventListener('change',function(){
+      var ch={}; ch['depotAus:'+c.getAttribute('data-id')]=c.checked?null:true;
+      FP.Store.Retirement.updatePlan(ch);
+      rpRuerupProject(true);
+      rpUpdateWeightedLabel();
+      rpUpdateSidebarLiveInfo();
+      rpRenderMain();
+    });
+  });
+}
+
+/* ── Vertragsbetrag → heutige Kaufkraft, unter dem Eingabefeld ── */
+function rpRenderVertragInfo(r){
+  var el=document.getElementById('rp-direkt-kk');
+  if(!el)return;
+  el.textContent=r&&r.direktzusageBrutto>0?'Heutige Kaufkraft: ca. '+fpEur0(r.direktzusageBrutto)+' (ab '+Math.max(r.direktzusageStartAge,r.targetRetirementAge)+', '+String(r.inflationRate).replace('.',',')+' % Inflation)':'';
 }
 
 /* ── Toggle Entnahme-Felder je Strategie ── */
@@ -5815,15 +5828,7 @@ function rpRenderTabVerlauf(r1,r2,store,el) {
   var ep=r.entnahmePlan||[];
   var hasGuardrail=ep.some(function(w){return w.guardrailAktiv;});
   // Ausbildungsphasen berechnen
-  var kSet=store.settings&&store.settings.kinder||{};
-  var kinderAnzahl=kSet.anzahl||0;
-  var kinderAlterArr=[kSet.kind1Alter||0,kSet.kind2Alter||0,kSet.kind3Alter||0].slice(0,kinderAnzahl);
-  var kDauer=kSet.ausbildungDauer||4;
-  var curAge=r.currentAge||40;
-  var ausbildungPeriods=kinderAlterArr.map(function(ca){
-    var start=curAge+(18-ca);
-    return{start:start,end:start+kDauer};
-  }).filter(function(p){return p.end>curAge;});
+  var ausbildungPeriods=r.ausbildungPhasen||[];
   var stratLbl=r.entnahmeStrat==='luecke'?'Rentenlücke':r.entnahmeStrat==='swr'?(r.swrRate+'% Sichere Entnahmerate'+(r.guardrails?' + Guardrails':'')):('Fest '+eur(r.entnahmeMonatlich));
   // Tabelle: Rentenbeginn, jedes 5. Lebensjahr und das letzte — auf Wunsch alle (Schritt 2 Teil B)
   var epAll=ep.slice(0,30), epShow=_rpTblAll?epAll:epAll.filter(function(w,i){ return w.alter===retAge||(w.alter-retAge)%5===0||i===epAll.length-1; });
@@ -6364,11 +6369,27 @@ function stSaveStammdaten() {
   k.anzahl=parseInt(document.getElementById('st-k-anzahl').value)||0;
   k.ausbildungKosten=parseFloat(document.getElementById('st-k-kosten').value)||800;
   k.ausbildungDauer=parseInt(document.getElementById('st-k-dauer').value)||4;
-  k.kind1Alter=parseInt((document.getElementById('st-k1-alter')||{}).value)||0;
-  k.kind2Alter=parseInt((document.getElementById('st-k2-alter')||{}).value)||0;
-  k.kind3Alter=parseInt((document.getElementById('st-k3-alter')||{}).value)||0;
+  // Geburtsmonat: leer = entfernen; halb getippte Jahre (z. B. 0020) meldet das Feld als ungültig → abwarten
+  [1,2,3].forEach(function(nr){
+    var f=document.getElementById('st-k'+nr+'-geb'); if(!f) return;
+    var m=/^(\d{4})-(\d{2})$/.exec(f.value), ch={};
+    ch['kind'+nr+'Geb']=m?m[2]+'.'+m[1]:null;
+    if(!m&&f.validity&&f.validity.badInput) return;
+    try{ FP.Store.Retirement.updatePlan(ch); }catch(e){ return; }
+  });
+  // Altes Feld „Alter“ mitführen: ein Gerät mit älterer App rechnet noch damit
+  FP.Calculator.kinder().forEach(function(c){ if(c.geb) k['kind'+c.nr+'Alter']=Math.floor(c.alter); });
   FP.Store.save();
+  stKinderHinweis();
   appLog('EINST', 'Stammdaten gespeichert: '+(p1?p1.name:'')+(p2&&store.settings.partnerEnabled?' + '+p2.name:''));
+}
+
+// Unter jedem Geburtsmonat: heutiges Alter, sonst das früher eingetragene
+function stKinderHinweis() {
+  FP.Calculator.kinder().forEach(function(c){
+    var h=document.getElementById('st-k'+c.nr+'-hint');
+    if(h) h.textContent=c.geb?'heute '+Math.floor(c.alter)+(Math.floor(c.alter)===1?' Jahr':' Jahre'):'bisher eingetragen: Alter '+c.alter;
+  });
 }
 
 function stTogglePartner() {
@@ -6417,16 +6438,15 @@ function stRenderStammdaten() {
   var kAnz=document.getElementById('st-k-anzahl');
   var kKos=document.getElementById('st-k-kosten');
   var kDau=document.getElementById('st-k-dauer');
-  var kA1=document.getElementById('st-k1-alter');
-  var kA2=document.getElementById('st-k2-alter');
-  var kA3=document.getElementById('st-k3-alter');
   if(kAnz) kAnz.value=kinder.anzahl||0;
   if(kKos) kKos.value=kinder.ausbildungKosten||800;
   if(kDau) kDau.value=kinder.ausbildungDauer||4;
-  if(kA1)  kA1.value=kinder.kind1Alter||0;
-  if(kA2)  kA2.value=kinder.kind2Alter||0;
-  if(kA3)  kA3.value=kinder.kind3Alter||0;
+  [1,2,3].forEach(function(nr){
+    var f=document.getElementById('st-k'+nr+'-geb'), g=FP.Store.Retirement.value('kind'+nr+'Geb');
+    if(f) f.value=g?g.slice(3)+'-'+g.slice(0,2):'';
+  });
   stUpdateKinderFields();
+  stKinderHinweis();
 }
 
 function rpSyncSlider(id, val) {

@@ -134,7 +134,8 @@
           var activeNames = [].map.call(document.querySelectorAll('#fk-list .fk-group:not(.fk-ended) .fk-row-name'), function (e) { return e.textContent; });
           check('Beendete Vorlage steht im Bereich Beendet, nicht bei den aktiven', !!endedBox && /Beendet in/.test(endedBox.textContent) && activeNames.indexOf(fr.name) < 0, activeNames.length + ' aktiv');
           fkToggleEnded();
-          var res = document.querySelector('#fk-ended button[onclick^="fkResume"]');
+          // gezielt der Knopf dieser Vorlage: in den echten Daten stehen auch andere beendete Verträge in der Liste
+          var res = [].find.call(document.querySelectorAll('#fk-ended button[onclick^="fkResume"]'), function (b) { return b.getAttribute('onclick').indexOf(fr.id) >= 0; });
           if (res) res.click();
           check('↺ hebt das Ende auf', !!res && !FP.Store.Recurring.getAll().find(function (r) { return r.id === fr.id; }).validUntil);
         }

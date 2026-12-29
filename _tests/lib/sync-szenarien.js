@@ -23,6 +23,10 @@
         var a = remote.store.assets.shift();
         sessionStorage.setItem('goneAsset', a.id);
         remote.store.trash = (remote.store.trash || []).concat([{ id: 'tr_test', type: 'asset', item: a, deletedAt: new Date().toISOString() }]);
+        // Ruhestandsplan: beide Geräte haben Verschiedenes geändert, am selben Feld gewinnt die jüngere Änderung
+        st.retirement.plan = { werte: { kind1Geb: '01.2020', 'depotAus:x1': true }, at: { kind1Geb: '2026-12-02T00:00:00Z', 'depotAus:x1': '2026-12-01T00:00:00Z' } };
+        remote.store.retirement.plan = { werte: { kind1Geb: '05.2019', 'depotAus:x2': true }, at: { kind1Geb: '2026-12-01T00:00:00Z', 'depotAus:x2': '2026-12-01T00:00:00Z' } };
+        localStorage.setItem('finanzplaner_v3', JSON.stringify(st));
         remoteWith(remote, 'R1', '"E2"');
       },
       run: function (ph) {
@@ -39,7 +43,11 @@
                      !localStorage.getItem('fp_dirty') && l.settings.azureSync.lastETag === __srv().etag;
             var gone = sessionStorage.getItem('goneAsset');
             var assetBack = l.assets.some(function (a) { return a.id === gone; }) || ((sb.store || sb).assets || []).some(function (a) { return a.id === gone; });
-            __done({ pass: ok && !assetBack, info: 'Server+lokal L1/R1/L2, ETag gleich, geloeschte Anlage ' + (assetBack ? 'KAM ZURUECK' : 'bleibt weg') });
+            var planOk = [l, sb.store || sb].every(function (s) {
+              var w = (s.retirement.plan || {}).werte || {};
+              return w.kind1Geb === '01.2020' && w['depotAus:x1'] === true && w['depotAus:x2'] === true;
+            });
+            __done({ pass: ok && !assetBack && planOk, info: 'Server+lokal L1/R1/L2, ETag gleich, geloeschte Anlage ' + (assetBack ? 'KAM ZURUECK' : 'bleibt weg') + ', Ruhestandsplan ' + (planOk ? 'vollstaendig' : 'UNVOLLSTAENDIG') });
           });
         });
       }

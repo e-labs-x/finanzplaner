@@ -1116,6 +1116,12 @@ button { cursor: pointer; border: none; background: none; }
 .rp-ni:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-glow)}
 .rp-ni-row{display:flex;gap:6px;align-items:center}
 .rp-ni-unit{font-size:12px;color:var(--tx3);white-space:nowrap}
+.rp-vhint,.st-hint{font-size:12px;color:var(--tx3);line-height:1.4;margin-top:4px}
+.rp-dw{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;color:var(--tx);cursor:pointer;border-top:1px solid var(--brd)}
+.rp-dw-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.rp-dw-sub{display:block;font-size:12px;color:var(--tx3)}
+.rp-dw-val{font-size:14px;color:var(--tx2);white-space:nowrap}
+.rp-dw.off .rp-dw-name,.rp-dw.off .rp-dw-val{color:var(--tx3)}
 .rp-sz-bar{display:flex;background:var(--bg);border-radius:var(--r);padding:3px;gap:2px;border:1px solid var(--brd)}
 .rp-sz-btn{flex:1;padding:8px 4px;border-radius:var(--r-sm);font-size:14px;font-weight:600;color:var(--tx2);text-align:center;transition:all .15s;white-space:nowrap}
 .rp-sz-btn.active{background:var(--surf);color:var(--tx);box-shadow: var(--sh-segment)}

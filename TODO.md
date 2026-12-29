@@ -4,6 +4,20 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
 
 ---
 
+## 🆕 Rente-Tab: Rechenfehler behoben (29.12.2026, `?v=20261229a`) — Schritt 0 des Ruhestandsrechners
+- Betriebsrente, Rürup, weitere Renten und Einmalzahlungen: Vertragsbetrag gilt in Euro des Auszahlungsjahres → Umrechnung in heutige Kaufkraft.
+- Steuertarif 2026 (vorher 2025), Ertragsanteil-Tabelle vollständig, Rürup-Hinweis nutzt dieselbe Funktion wie die Rechnung.
+- „Zählt für die Rente“: Anlagen je Person abwählbar (z. B. Kinderdepots). Geburtsmonat statt Alter bei den Kindern.
+- Neuer Speicher `retirement.plan` mit Zeit je Feld, Datenversion bleibt 6 (Regeln in `CLAUDE.md`).
+- Prüfungen: `rente.test.js` (17, am alten Code 15 rot), Sync „merge“ mit Ruhestandsplan, Layout aufgeklappt. `konsistenz.js`: Test drückte den
+  ↺-Knopf des falschen Vertrags, sobald ein zweiter beendeter Vertrag in den Daten stand (war auch am alten Code rot).
+- [x] Nutzer-Freigabe zum Veröffentlichen (29.12.2026).
+- [ ] Sichtkontrolle auf dem iPhone (Feld „geboren“).
+- [ ] Nutzer trägt ein: Geburtsmonate, abgewählte Kinderdepots, Neue Punkte/Jahr des Partners.
+- Bekannte Vereinfachung: Nach Rentenbeginn gilt die Betriebsrente als konstant in Kaufkraft (kommt mit dem Rechenteil in Schritt 1).
+
+---
+
 ## 🆕 Währungen beim Kursabruf mitladen (22.12.2026, `?v=20261222a`)
 - Nutzer-Wunsch: „Kurse aktualisieren“ im Vermögen lädt zuerst die Währungen (ESPP-Wert stimmte wegen altem Dollarkurs nicht).
 - Dazu behoben: Kurse mit 4 statt 2 Stellen; Gesamtwert rechnete bis zum nächsten Zeichnen mit dem alten Dollarkurs; gab die schnellste

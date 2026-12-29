@@ -1,6 +1,6 @@
 # Finanzplaner — Claude Code Session Guide
 
-**Aktuelle Version:** v12.2 (`FP_VERSION = '12.2.0'`, `STORE_VERSION = 6`) | **Cache-Stand:** `?v=20261222a`
+**Aktuelle Version:** v12.2 (`FP_VERSION = '12.2.0'`, `STORE_VERSION = 6`) | **Cache-Stand:** `?v=20261229a`
 **Letzter Stand:** 18.10.2026 (Audit-Pakete 1, 3, 2: ein Schreibweg, eine Vorlagen-Regel, Sync-Garantien) — gepflegte Aufgabenliste ist `TODO.md`, nicht dieser Guide
 
 ---
@@ -204,6 +204,13 @@ Die App zeigt nur an — erinnert wird über den Microsoft-Kalender.
 
 **Wechselkurse (seit 22.12.2026):** Kurse nur über `Currencies.updateRate` schreiben (4 Stellen) — setzt bei USD `espp.settings.eurUsdKurs` im
 selben `_save()` mit. „↻ Kurse aktualisieren“ im Vermögen ruft zuerst `stUpdateRates(null, onDone)`; jede Quelle füllt nur fehlende Währungen.
+
+**Ruhestandsplan (seit 29.12.2026, Store weiter v6):** freiwillige Rentenangaben in `retirement.plan = {werte, at}`, je Feld eigene Änderungszeit.
+Lesen nur über `Store.Retirement.value(feld)`, schreiben nur über `Retirement.updatePlan({feld: wert|null})`, zusammenführen nur über `FP.mergePlan`
+(jüngere Änderung je Feld gewinnt, Reihenfolge egal). Neues Feld = Regel in `planValid`. Übriges `retirement` kommt beim Zusammenführen weiter vom Server.
+- Welche Anlagen für die Rente zählen: nur `Calculator.vorsorgeItems(personId)` / `vorsorgeSparrate(personId)`. Alter der Kinder: nur `Calculator.kinder()`.
+- Vertragsbeträge (Betriebsrente, Rürup, weitere, Einmalzahlungen) sind Euro des Auszahlungsjahres → `calcRente` rechnet sie in heutige Kaufkraft um.
+- Tarif/Besteuerungsanteil/Ertragsanteil je **eine** Funktion in store.js; bei der Jahresprüfung alle Tarifzahlen tauschen, nicht nur den Grundfreibetrag.
 
 **Weitere Einnahmen (seit 08.11.2026, Store v5):** Liste `incomes`, API `FP.Store.Incomes`. Einnahmen des Haushalts
 kommen **nur** aus `Calculator.householdNetIncome` (= `householdSalary` + `otherIncome`) — nie eigene Summen in der UI.

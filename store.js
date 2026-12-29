@@ -576,6 +576,41 @@ function mergeDeadline(target, other) {
   return target;
 }
 
+// ── Ruhestandsplan (29.12.2026) ─────────────────────────────────────────────
+// Freiwillige Angaben zur Rente in retirement.plan = { werte:{feld:wert}, at:{feld:ISO-Zeit} }. Jedes Feld hat seine
+// eigene Änderungszeit; beim Zusammenführen gewinnt je Feld die jüngere. mergePlan hängt nur vom Inhalt ab, nicht davon,
+// welche Seite „Server“ ist (a,b = b,a; mehrfach = einmal) — verloren geht eine Änderung nur durch eine spätere am
+// SELBEN Feld. Entfernt = null mit Zeit, nie ein fehlendes Feld. Fehlt der Plan: Verhalten wie ohne → keine Migration,
+// STORE_VERSION bleibt 6 (Begründung wie bei „Kündbar bis“). Lesen nur über Retirement.value(), schreiben nur über
+// Retirement.updatePlan().
+//   kind1Geb…kind3Geb    'MM.JJJJ'  Geburtsmonat (ersetzt settings.kinder.kindNAlter, das nicht mitwächst)
+//   depotAus:<Anlage-id> true       Anlage zählt nicht für die Rente (z. B. Kinderdepot)
+function planValid(key, v) {
+  if (/^kind[1-3]Geb$/.test(key)) {
+    const m = /^(0[1-9]|1[0-2])\.(\d{4})$/.exec(String(v || ''));
+    return !!m && +m[2] >= 1950 && +m[2] <= new Date().getFullYear();
+  }
+  if (/^depotAus:.+/.test(key)) return v === true;
+  return false;
+}
+function _planTs(p, key) { return (p && p.at && Date.parse(p.at[key])) || 0; }
+function mergePlan(a, b) {
+  const out = { werte: {}, at: {} };
+  const val = (p, k) => (p.werte && p.werte[k] !== undefined) ? p.werte[k] : null;
+  [a, b].forEach(p => {
+    if (!p || !p.at || typeof p.at !== 'object') return;
+    Object.keys(p.at).forEach(k => {
+      const d = _planTs(p, k) - _planTs(out, k);
+      // gleiche Zeit: größerer JSON-Text — nur damit beide Geräte dasselbe Ergebnis bekommen
+      if (!(k in out.at) || d > 0 || (d === 0 && JSON.stringify(val(p, k)) > JSON.stringify(val(out, k)))) {
+        out.werte[k] = val(p, k);
+        out.at[k] = p.at[k];
+      }
+    });
+  });
+  return out;
+}
+
 function monthRange(from, to) {
   const start = parseDate(from);
   const end   = to ? parseDate(to) : new Date();
@@ -2322,6 +2357,38 @@ const Store = (() => {
     },
   };
 
+  // ── Ruhestandsplan — Regeln siehe mergePlan ──
+  const Retirement = {
+    // Geltender Wert oder null (fehlt, entfernt oder ungültig)
+    value(key) {
+      const p = _state.retirement && _state.retirement.plan;
+      const v = p && p.werte ? p.werte[key] : null;
+      return planValid(key, v) ? v : null;
+    },
+    // changes: { feld: wert | null }. Nur echte Änderungen bekommen eine neue Zeit, ungültige Werte werden abgelehnt.
+    // Liefert true, wenn etwas geändert wurde.
+    updatePlan(changes) {
+      const neu = Object.keys(changes || {}).filter(k => {
+        if (changes[k] !== null && !planValid(k, changes[k])) throw new Error('Ungültiger Wert für ' + k);
+        return changes[k] !== Retirement.value(k);
+      });
+      if (!neu.length) return false;
+      const ret = _state.retirement;
+      if (!ret.plan || typeof ret.plan !== 'object') ret.plan = {};
+      const p = ret.plan;
+      if (!p.werte || typeof p.werte !== 'object') p.werte = {};
+      if (!p.at || typeof p.at !== 'object') p.at = {};
+      neu.forEach(k => {
+        // immer jünger als der Stand, der hier zu sehen war — auch wenn die Uhr dieses Geräts nachgeht
+        const t = Math.max(Date.now(), _planTs(p, k) + 1);
+        p.werte[k] = changes[k];
+        p.at[k] = new Date(t).toISOString();
+      });
+      _save();
+      return true;
+    },
+  };
+
   return {
     load, get, reset, save: _save,
     replaceState, wipe, writeLock, loadError, rawData,
@@ -2332,6 +2399,7 @@ const Store = (() => {
     Salary,
     Assets,
     Freistellung,
+    Retirement,
     Incomes,
     Imports,
     Recurring,
@@ -2542,14 +2610,34 @@ const BackupManager = {
 // CALCULATOR — Alle Berechnungen (kein UI-Code)
 // ═══════════════════════════════════════════════════════════════
 
-// ── Deutsche Einkommensteuer 2026 (Grundtabelle, Näherung) ───────────────────
+// ── Deutsche Einkommensteuer 2026, Grundtarif § 32a Abs. 1 EStG (gesetze-im-internet.de, geprüft 26.12.2026) ──
+// Bei der jährlichen Prüfung ALLE Zahlen der Formel tauschen, nicht nur den Grundfreibetrag.
 function rpCalcIncomeTax(zvE, isSplit) {
   if (isSplit) return 2 * rpCalcIncomeTax(zvE / 2, false);
   if (zvE <= 0)       return 0;
-  if (zvE <= 17431)  { const y = (zvE - 12096) / 10000; return Math.max(0, (979.18 * y + 1400) * y); }
-  if (zvE <= 68430)  { const z = (zvE - 17431) / 10000; return (192.59 * z + 2397) * z + 1025.38; }
-  if (zvE <= 277826)   return 0.42 * zvE - 10911.92;
-  return 0.45 * zvE - 19246.2;
+  if (zvE <= 17799)  { const y = (zvE - 12348) / 10000; return y <= 0 ? 0 : (914.51 * y + 1400) * y; }
+  if (zvE <= 69878)  { const z = (zvE - 17799) / 10000; return (173.10 * z + 2397) * z + 1034.87; }
+  if (zvE <= 277825)   return 0.42 * zvE - 11135.63;
+  return 0.45 * zvE - 19470.38;
+}
+
+// Besteuerungsanteil § 22 Nr. 1 S. 3 a) aa) EStG nach Wachstumschancengesetz 2024 (Dezimalbruch):
+//   2005→50%, +2%/Jahr bis 2020 (80%), 2021/22 +1%/Jahr (81/82%),
+//   ab 2023 +0,5%/Jahr (2023=82,5%, 2026=84%) → 100% erst 2058.
+function besteuerungsanteil(jahr) {
+  return jahr >= 2058 ? 1.0
+       : jahr >= 2023 ? Math.min(1.0, 0.825 + (jahr - 2023) * 0.005)
+       : jahr >= 2021 ? 0.80 + (jahr - 2020) * 0.01
+       : jahr >  2005 ? Math.min(0.80, 0.50 + (jahr - 2005) * 0.02)
+       : 0.50;
+}
+// Ertragsanteil privater Renten § 22 Nr. 1 S. 3 a) bb) EStG in % nach Alter bei Rentenbeginn (geprüft 29.12.2026).
+// Eingabefeld beginnt bei 50; jünger wird wie 50 gerechnet, älter als 77 wie 77.
+function ertragsanteil(alter) {
+  const T = [[50,30],[52,29],[53,28],[54,27],[56,26],[57,25],[58,24],[59,23],[61,22],[62,21],[63,20],[64,19],[66,18],
+             [67,17],[68,16],[70,15],[71,14],[73,13],[74,12],[75,11]];
+  const t = T.find(x => alter <= x[0]);
+  return t ? t[1] : 10;
 }
 
 // ── Sozialversicherungs-/Steuer-Stammwerte (gesetzlich fix, Stand 2026) ──────
@@ -2586,14 +2674,7 @@ function rpCalcNetAmounts(retirementYear, amounts, opts) {
   const isSplit       = opts && opts.steuerVeranlagung === 'gemeinsam';
   const kinderAnzahl  = (opts && opts.kinderAnzahl != null) ? opts.kinderAnzahl : (opts && opts.hatKinder ? 1 : 0);
 
-  // Besteuerungsanteil §22 Nr. 1a EStG nach Wachstumschancengesetz 2024:
-  //   2005→50%, +2%/Jahr bis 2020 (80%), 2021/22 +1%/Jahr (81/82%),
-  //   ab 2023 +0,5%/Jahr (2023=82,5%, 2026=84%) → 100% erst 2058.
-  const bA = retirementYear >= 2058 ? 1.0
-           : retirementYear >= 2023 ? Math.min(1.0, 0.825 + (retirementYear - 2023) * 0.005)
-           : retirementYear >= 2021 ? 0.80 + (retirementYear - 2020) * 0.01
-           : retirementYear >  2005 ? Math.min(0.80, 0.50 + (retirementYear - 2005) * 0.02)
-           : 0.50;
+  const bA = besteuerungsanteil(retirementYear);
 
   // Sozialversicherungssätze 2026 — zentral aus SV_SAETZE (R13)
   const kvZusatz   = (opts && opts.kvZusatzbeitrag != null) ? opts.kvZusatzbeitrag : 2.9;
@@ -2611,10 +2692,9 @@ function rpCalcNetAmounts(retirementYear, amounts, opts) {
   const wBavTotal   = weitereArr.filter(w => w.type === 'bav').reduce((s, w) => s + (w.brutto||0), 0);
   const wPrivTotal  = weitereArr.filter(w => w.type !== 'bav').reduce((s, w) => s + (w.brutto||0), 0);
   // Ertragsanteil §22 Nr.1 Satz 3 EStG — gewichtet nach Startalter
-  const _eaTable = a => a<=60?0.22:a===61?0.22:a===62?0.21:a===63?0.20:a===64?0.19:a<=66?0.18:a===67?0.17:a===68?0.16:a<=70?0.15:a===71?0.14:0.13;
   const privArr   = weitereArr.filter(w => w.type !== 'bav');
-  const ertragsanteil = wPrivTotal > 0
-    ? privArr.reduce((s, w) => s + (w.brutto||0) * _eaTable(w.startAge||67), 0) / wPrivTotal
+  const eaAnteil = wPrivTotal > 0
+    ? privArr.reduce((s, w) => s + (w.brutto||0) * ertragsanteil(w.startAge||67) / 100, 0) / wPrivTotal
     : 0.18;
 
   // ── KV/PV ──
@@ -2634,14 +2714,14 @@ function rpCalcNetAmounts(retirementYear, amounts, opts) {
 
   // zvE = steuerpflichtige Renteneinkünfte abzgl. Werbungskostenpauschale (§9a EStG).
   // WICHTIG: Grundfreibetrag hier NICHT abziehen — er ist bereits im Tarif rpCalcIncomeTax
-  // enthalten (Tarifzone beginnt bei 12.096 €). Ein zusätzlicher Abzug würde den
+  // enthalten (Tarifzone beginnt über 12.348 €). Ein zusätzlicher Abzug würde den
   // Grundfreibetrag doppelt anrechnen und die Steuer massiv unterschätzen.
   // Steuer wird PRO PERSON als Einzelveranlagung gerechnet (isSplit=false); der
   // Splittingvorteil bei gemeinsamer Veranlagung wird EINMAL zentral in rpRenderMain() angewandt.
   const stpflichtigJahr = Math.max(0,
     (g + ru) * bA * 12          // Gesetzl. + Rürup: Kohortenversteuerung
     + (d + wBavTotal) * 12      // bAV: 100% steuerpflichtig
-    + wPrivTotal * ertragsanteil * 12  // Private RV: Ertragsanteil
+    + wPrivTotal * eaAnteil * 12  // Private RV: Ertragsanteil
     - SV_SAETZE.werbungskostenPauschale  // §9a Abs. 1 Nr. 3 EStG (pro Person)
   );
   const estJahr  = rpCalcIncomeTax(stpflichtigJahr, false);
@@ -3132,6 +3212,42 @@ const Calculator = {
   },
 
   // ── Rentenplanung ──
+  // Anlagen, die für die Rente zählen (29.12.2026) — die EINE Regel für calcRente, Rürup-Rechner und Rente-Ansicht:
+  // ohne Immobilien/Sonstiges, ohne abgewählte (Retirement 'depotAus:<id>'). Mit personId: eigene ganz, gemeinsame halb.
+  // opts.alle: auch die abgewählten (für die Auswahlliste).
+  vorsorgeItems(personId, opts) {
+    const alle = !!(opts && opts.alle);
+    return Calculator.getAssetSummary().items
+      .filter(i => i.type !== 'immobilie' && i.type !== 'sonstiges')
+      .filter(i => alle || !Store.Retirement.value('depotAus:' + i.id))
+      .filter(i => !personId || (i.ownerId || 'person_1') === personId || i.ownerId === 'joint')
+      .map(i => personId && i.ownerId === 'joint' ? Object.assign({}, i, { value: r2(i.value * 0.5) }) : i);
+  },
+  // Monatliche Sparrate einer Person: Sparpläne + Sparrate an den Anlagen (gemeinsame halb), ohne abgewählte Anlagen
+  vorsorgeSparrate(personId) {
+    const store = Store.get(), now = new Date();
+    return (store.savingsPlans || [])
+        .filter(sp => (sp.personId || 'person_1') === personId)
+        .filter(sp => !sp.validUntil || new Date(sp.validUntil) > now)
+        .reduce((s, sp) => s + sp.monthlyAmount, 0)
+      + (store.assets || [])
+        .filter(a => a.status === 'aktiv' && a.monthlyPlan > 0 && !Store.Retirement.value('depotAus:' + a.id))
+        .filter(a => (a.ownerId || 'person_1') === personId || a.ownerId === 'joint')
+        .reduce((s, a) => s + a.monthlyPlan * (a.ownerId === 'joint' ? 0.5 : 1), 0);
+  },
+  // Kinder mit heutigem Alter in Jahren (mit Monatsanteil). Geburtsmonat aus dem Ruhestandsplan, sonst das früher
+  // eingetragene Alter — das wächst nicht mit, deshalb geb:null → die UI bittet um den Geburtsmonat.
+  kinder() {
+    const k = Store.get().settings?.kinder || {}, now = new Date();
+    return [1, 2, 3].slice(0, Math.max(0, k.anzahl || 0)).map(nr => {
+      const geb = Store.Retirement.value('kind' + nr + 'Geb');
+      const alter = geb
+        ? Math.max(0, now.getFullYear() - +geb.slice(3) + (now.getMonth() + 1 - +geb.slice(0, 2)) / 12)
+        : (k['kind' + nr + 'Alter'] || 0);
+      return { nr, geb, alter };
+    });
+  },
+
   // Geburtsdatum TT.MM.JJJJ → Jahr/Monat. Ungültig oder fehlend: 1988/Jahresmitte, valid=false
   // (eine Regel für Rente und Rürup-Rechner; die UI zeigt dann einen Hinweis)
   birthInfo(person) {
@@ -3236,15 +3352,9 @@ const Calculator = {
     const retirementYear = currentYear + Math.max(0, yearsToRetire);
 
     // Depot-Projektion: Immobilien + Sonstiges ausgeschlossen; Rendite pro Asset-Klasse aus Szenario
-    const NICHT_DEPOT = ['immobilie', 'sonstiges'];
     const CR_DEFAULTS = { etf:7, aktie:7, fonds:7, geldmarkt:2.5, tagesgeld:2, girokonto:0, espp:7, rsu:7 };
     const classReturns = Object.assign({}, CR_DEFAULTS, scenario.classReturns || {});
-    const depot       = Calculator.getAssetSummary();
-    // Depot nach Eigentümer aufteilen: eigene Assets 100%, gemeinsame 50%
-    const depotItems  = depot.items
-      .filter(i => !NICHT_DEPOT.includes(i.type))
-      .filter(i => (i.ownerId || 'person_1') === personId || i.ownerId === 'joint')
-      .map(i => i.ownerId === 'joint' ? Object.assign({}, i, { value: r2(i.value * 0.5) }) : i);
+    const depotItems  = Calculator.vorsorgeItems(personId);
     const depotStart  = r2(depotItems.reduce((s, i) => s + i.value, 0));
     const totalWeight = depotStart || 1;
     const weightedReturn = depotItems.reduce((s, item) => {
@@ -3256,36 +3366,39 @@ const Calculator = {
     const weightedRealReturn = ((1 + weightedReturn / 100) / (1 + (p.inflationRate||2.3) / 100) - 1) * 100;
     const monthlyReturn = Math.pow(1 + weightedRealReturn / 100, 1/12) - 1;  // real, monatlich
 
-    // _now bereits oben (R11) deklariert
-    // Sparraten: savingsPlans nach personId filtern (kein personId → Person 1); asset.monthlyPlan nach ownerId filtern
-    const monthlySavings = ((store.savingsPlans || [])
-          .filter(sp => (sp.personId || 'person_1') === personId)
-          .filter(sp => !sp.validUntil || new Date(sp.validUntil) > _now)
-          .reduce((s, sp) => s + sp.monthlyAmount, 0))
-      + (store.assets || [])
-        .filter(a => a.status === 'aktiv' && a.monthlyPlan > 0)
-        .filter(a => (a.ownerId || 'person_1') === personId || a.ownerId === 'joint')
-        .reduce((s, a) => s + a.monthlyPlan * (a.ownerId === 'joint' ? 0.5 : 1), 0);
+    const monthlySavings = Calculator.vorsorgeSparrate(personId);
 
     const gehaltsSteigerung = profile.gehaltsSteigerung != null ? profile.gehaltsSteigerung : 2.0;
 
     // Kinder-Daten aus Settings
     const kSet = store.settings?.kinder || {};
     const kinderAnzahl = kSet.anzahl || 0;
-    const kinderAlter  = [kSet.kind1Alter||0, kSet.kind2Alter||0, kSet.kind3Alter||0].slice(0, kinderAnzahl);
+    const kinderAlter  = Calculator.kinder().map(k => k.alter);
     const kKosten  = profile.kinderKostenOverride != null ? profile.kinderKostenOverride : (kSet.ausbildungKosten || 800);
     const kDauer   = profile.kinderDauerOverride  != null ? profile.kinderDauerOverride  : (kSet.ausbildungDauer  || 4);
+
+    // Ausbildungszeiten auf der Altersachse der Person (für das Band im Verlauf)
+    const ausbildungPhasen = kinderAlter
+      .map(a => ({ start: r2(currentAge + 18 - a), end: r2(currentAge + 18 - a + kDauer) }))
+      .filter(ph => ph.end > currentAge);
 
     // Erbimmobilie aus Profil
     const erb = profile.erbimmobilie || {};
 
     const targetAge = p.targetRetirementAge;
+    // Vertragsbeträge (Betriebsrente, Rürup, weitere Renten, Einmalzahlungen) stehen im Vertrag in Euro des
+    // Auszahlungsjahres. Gerechnet wird in heutiger Kaufkraft (R9) → Inflation bis dahin herausrechnen. Läuft eine Rente
+    // schon vor Rentenbeginn, zählt ihr Wert bei Rentenbeginn (der Betrag steigt vorsichtshalber nicht).
+    // Vereinfachung: danach gilt der Wert als konstant — der weitere Kaufkraftverlust steckt nicht drin.
+    const inHeutigenEuro = (betrag, alter) =>
+      r2((betrag || 0) * Math.pow(1 + (p.inflationRate || 2.3) / 100, -Math.max(0, alter - currentAgeExact)));
     // Einmalige RV-Auszahlungen vorab berechnen (werden in Akkumulation + Rente injiziert)
     const weitereEinmalig = (profile.weitereRentenversicherungen || [])
       .filter(rv => rv.modus === 'einmalig')
       .map(rv => {
-        const ertrag = Math.max(0, (rv.einmalbetrag||0) - (rv.eigenbeitraege||0));
         const _einmalAlter = rv.startAge || 67;
+        const einmal = inHeutigenEuro(rv.einmalbetrag, _einmalAlter);
+        const ertrag = Math.max(0, einmal - inHeutigenEuro(rv.eigenbeitraege, _einmalAlter));
         let steuer = 0;
         if (rv.type === 'bav') {
           // R12: bAV-Kapitalauszahlung (§22 Nr.5 EStG, voller Betrag steuerpflichtig) mit
@@ -3293,7 +3406,7 @@ const Calculator = {
           // Annahme: zusammengeballte Auszahlung als isolierte Einkunft (zvE-Basis 0) →
           // Steuer = 5 × ESt(Betrag/5). Berücksichtigt Grundfreibetrag + Tarifzonen und ist
           // bei großen Summen deutlich realistischer als pauschal 42 % auf den Vollbetrag.
-          steuer = 5 * rpCalcIncomeTax((rv.einmalbetrag||0) / 5, false);
+          steuer = 5 * rpCalcIncomeTax(einmal / 5, false);
         } else if (rv.steuermodell === 'halbeinkuenfte') {
           // R15: Halbeinkünfteverfahren (halber Satz) nur ab Alter 62 (§20 Abs.1 Nr.6 EStG).
           // Bei früherer Auszahlung voller Ertrag steuerpflichtig. (Die zusätzliche 12-Jahre-
@@ -3305,7 +3418,7 @@ const Calculator = {
         }
         return {
           name: rv.name || 'Einmalig', startAge: rv.startAge || 67,
-          nettoEinmalig: r2(Math.max(0, (rv.einmalbetrag||0) - steuer)),
+          nettoEinmalig: r2(Math.max(0, einmal - steuer)),
           vorRente: (rv.startAge || 67) <= targetAge,
         };
       });
@@ -3352,12 +3465,12 @@ const Calculator = {
     depotAtRetire = r2(Math.max(0, depotAtRetire));
 
     // Einnahmen — mit startAge-Bewusstsein
-    const direktzusageBrutto   = profile.direktzusage?.monthlyAmountAtStart || 0;
     const direktzusageStartAge = profile.direktzusage?.startAge || targetAge;
+    const direktzusageBrutto   = inHeutigenEuro(profile.direktzusage?.monthlyAmountAtStart, Math.max(direktzusageStartAge, targetAge));
     const direktzusageAktiv    = direktzusageStartAge <= targetAge;
 
-    const ruerupBrutto   = profile.ruerupRente?.monthlyAmountAtStart || 0;
     const ruerupStartAge = profile.ruerupRente?.startAge || 67;
+    const ruerupBrutto   = inHeutigenEuro(profile.ruerupRente?.monthlyAmountAtStart, Math.max(ruerupStartAge, targetAge));
     const ruerupAktiv    = ruerupStartAge <= targetAge;
 
     // Weitere Rentenversicherungen — monatlich: laufendes Einkommen; einmalig: Kapitalabfindung
@@ -3365,7 +3478,7 @@ const Calculator = {
       .filter(rv => (rv.modus || 'monatlich') === 'monatlich')
       .map(rv => ({
         name:     rv.name || 'Weitere',
-        brutto:   rv.monthlyAmountAtStart || 0,
+        brutto:   inHeutigenEuro(rv.monthlyAmountAtStart, Math.max(rv.startAge || 67, targetAge)),
         startAge: rv.startAge || 67,
         type:     rv.type || 'privat',
         aktiv:    (rv.startAge || 67) <= targetAge,
@@ -3620,6 +3733,7 @@ const Calculator = {
       monthlySavings,
       depotAtRetire,
       kinderGesamtkosten:    r2(kinderGesamtkosten),
+      ausbildungPhasen,
       depotHaltbarkeit:      depotMonate,
       depotJahre:            r2(depotMonate / 12),
       safeWithdrawal:        swr,
@@ -3727,6 +3841,9 @@ if (typeof window !== 'undefined') {
     monthNum: recMonthNum,
     sortSnapshots,
     mergeDeadline,
+    mergePlan,
+    besteuerungsanteil,
+    ertragsanteil,
     txPerson,
     bankDecode,
     parseIngCsv,

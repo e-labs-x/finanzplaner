@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Finanzplaner">
 <title>Finanzplaner v12.2</title>
-<link rel="stylesheet" href="style.css?v=20261222a">
+<link rel="stylesheet" href="style.css?v=20261229a">
 </head>
 <body>
 
@@ -38,7 +38,7 @@
     <div class="sb-logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12"/><path d="M4 14h9"/><path d="M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2"/></svg></div>
     <div>
       <div class="sb-name">Finanzplaner</div>
-      <div class="sb-ver">v12.2 · build 1222a</div>
+      <div class="sb-ver">v12.2 · build 1229a</div>
       <div id="sync-indicator"><span class="sync-dot" id="sync-dot"></span><span id="sync-lbl"></span></div>
     </div>
   </div>
@@ -387,8 +387,9 @@
               </div>
               <div class="rp-sec-body" id="rp-sb-bav" style="display:none">
                 <div class="rp-f">
-                  <div class="rp-fl"><span>Brutto/Monat</span></div>
+                  <div class="rp-fl"><span>Brutto/Monat laut Vertrag</span></div>
                   <div class="rp-ni-row"><input class="rp-ni" id="rp-direkt" type="number" min="0" step="10" placeholder="0" onchange="rpQuickSave()"><span class="rp-ni-unit">€</span></div>
+                  <div class="rp-vhint" id="rp-direkt-kk"></div>
                 </div>
                 <div class="rp-f">
                   <div class="rp-fl"><span>Arbeitgeber</span></div>
@@ -404,7 +405,7 @@
                 <span class="rp-sec-arr" id="rp-sarr-ruerup">▼</span>
               </div>
               <div class="rp-sec-body" id="rp-sb-ruerup" style="display:none">
-                <div style="font-size:12px;color:var(--tx3);margin-bottom:8px">Keine Kranken-/Pflegeversicherung — Einkommensteuer nach Kohortenbesteuerung §22 Nr. 1a EStG.</div>
+                <div style="font-size:12px;color:var(--tx3);margin-bottom:8px">Keine Kranken-/Pflegeversicherung — Einkommensteuer nach Kohortenbesteuerung §22 Nr. 1a EStG. Beträge wie im Vertrag eintragen, die Inflation rechnet die App heraus.</div>
                 <!-- Projektion aus Fondswert -->
                 <div style="background:var(--surf);border:1px solid var(--brd);border-radius:var(--r-sm);padding:10px 12px;margin-bottom:10px">
                   <div style="font-size:12px;font-weight:600;color:var(--tx2);margin-bottom:6px">Projektion aus Fondswert</div>
@@ -446,6 +447,7 @@
               <div class="rp-sec-body" id="rp-sb-weitere" style="display:none">
                 <div style="font-size:12px;color:var(--tx3);margin-bottom:8px">z.B. Private Rentenversicherung, Zusatzversorgung öffentlicher Dienst</div>
                 <div style="font-size:12px;color:var(--tx3);margin-bottom:6px">Name · Betrag/Monat oder Einmalzahlung · Ab Alter · Typ</div>
+                <div class="rp-vhint" style="margin:0 0 8px">Beträge wie im Vertrag eintragen, die Inflation rechnet die App heraus.</div>
                 <div id="rp-weitere-list"></div>
                 <button class="av-heute" onclick="rpAddWeitere()" style="font-size:12px;padding:4px 10px;margin-top:8px;width:100%;text-align:center">+ Hinzufügen</button>
               </div>
@@ -482,6 +484,7 @@
               </div>
               <div class="rp-sec-body" id="rp-sb-depot" style="display:none">
                 <div class="rp-info blue" id="rp-depot-live-info">Wird aus Vermögen-Tab gelesen…</div>
+                <div class="rp-f" id="rp-depot-wahl"></div>
                 <div class="rp-f">
                   <div class="rp-fl"><span>Entnahme-Strategie</span></div>
                   <select class="rp-ni" id="rp-entnahme-strat" onchange="rpQuickSave()">
@@ -662,9 +665,9 @@
               </div>
               <div id="st-kinder-alter" style="display:none">
                 <div class="st-stamm-grid">
-                  <div class="fg" style="margin:0" id="st-k1-wrap"><label class="fl">Kind 1 Alter</label><input class="fi" id="st-k1-alter" type="number" min="0" max="25" step="1" placeholder="0" oninput="stSaveStammdaten()"></div>
-                  <div class="fg" style="margin:0" id="st-k2-wrap" style="display:none"><label class="fl">Kind 2 Alter</label><input class="fi" id="st-k2-alter" type="number" min="0" max="25" step="1" placeholder="0" oninput="stSaveStammdaten()"></div>
-                  <div class="fg" style="margin:0" id="st-k3-wrap" style="display:none"><label class="fl">Kind 3 Alter</label><input class="fi" id="st-k3-alter" type="number" min="0" max="25" step="1" placeholder="0" oninput="stSaveStammdaten()"></div>
+                  <div class="fg" style="margin:0" id="st-k1-wrap"><label class="fl">Kind 1 geboren</label><input class="fi" id="st-k1-geb" type="month" min="1990-01" oninput="stSaveStammdaten()"><div class="st-hint" id="st-k1-hint"></div></div>
+                  <div class="fg" style="margin:0" id="st-k2-wrap" style="display:none"><label class="fl">Kind 2 geboren</label><input class="fi" id="st-k2-geb" type="month" min="1990-01" oninput="stSaveStammdaten()"><div class="st-hint" id="st-k2-hint"></div></div>
+                  <div class="fg" style="margin:0" id="st-k3-wrap" style="display:none"><label class="fl">Kind 3 geboren</label><input class="fi" id="st-k3-geb" type="month" min="1990-01" oninput="stSaveStammdaten()"><div class="st-hint" id="st-k3-hint"></div></div>
                 </div>
               </div>
             </div>
@@ -1575,8 +1578,8 @@
   </div>
 </div>
 
-<script src="store.js?v=20261222a"></script>
-<script src="app.js?v=20261222a"></script>
+<script src="store.js?v=20261229a"></script>
+<script src="app.js?v=20261229a"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function() {
