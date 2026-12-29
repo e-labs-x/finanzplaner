@@ -36,6 +36,7 @@
         if (document.body.classList.contains('nn')) errs.push('alt: body.nn gesetzt');
         ['.bn-items-nn', '.sb-grp-nn', '.nn-gear', '[data-a]'].forEach(function (q) { if ($(q)) errs.push('alt: ' + q + ' vorhanden'); });
         if (vis($('#nn-sub'))) errs.push('alt: Reiterleiste sichtbar');
+        pfSet('person_2'); if (pfPerson() !== 'alle' || $('#av-person').innerHTML) errs.push('alt: Personen-Filter wirkt'); pfSet('alle');
         var bn = $$('#bot-nav .bn-item').map(function (b) { return b.getAttribute('data-p'); }).join(',');
         if (bn !== 'home,eingabe,auswertung,vermoegen,rente,mehr') errs.push('alt: Leiste unten = ' + bn);
         if (!$('#p-eingabe .imp-start') || !$('#p-eingabe #imp-hist')) errs.push('alt: Import nicht mehr in der Eingabe');
@@ -72,9 +73,10 @@
         if ($('#p-eingabe .imp-start')) errs.push('neu: Import-Knopf noch in der Eingabe');
         if (!$('#p-eingabe #e-list')) errs.push('neu: Letzte Einträge fehlen in der Eingabe');
         if (!$('#p-steuern #vm-fsa') || $('#p-vermoegen #vm-fsa')) errs.push('neu: Freistellungsaufträge nicht unter Steuern');
-        // 27.11.2026: Liste (Reports) gehört zur Auswertung, nicht zu Buchungen
-        var la = nnAreaOf('reports');
+        // 29.12.2026 (Schritt 3b): neue Buchungsliste unter Auswertung (Nutzer-Entscheid), die alten Reports nur noch in der alten Navigation
+        var la = nnAreaOf('liste');
         if (!la || la.k !== 'auswertung') errs.push('neu: Liste liegt unter ' + (la && la.t) + ' statt Auswertung');
+        if (nnAreaOf('reports')) errs.push('neu: alte Reports noch erreichbar');
         // 27.11.2026: Kopf- und Fußleiste deckend ohne Milchglas (iPhone zeigte sie unscharf), Leiste unten mit Seitenabstand
         ['#mob-hdr', '#bot-nav'].forEach(function (q) {
           var cs = getComputedStyle($(q)), bf = cs.backdropFilter || cs.webkitBackdropFilter || 'none';
@@ -158,7 +160,7 @@
         setSyncStatus('off', '');
       });
       s.push(function () {
-        var need = 'home eingabe reports import fixkosten auswertung objekte cashflow vermoegen gehalt rente steuern einstellungen'.split(' ');
+        var need = 'home eingabe liste import fixkosten auswertung objekte cashflow vermoegen gehalt rente steuern einstellungen'.split(' ');
         var miss = need.filter(function (id) { return !seen[id]; });
         if (miss.length) errs.push('neu: nicht erreichbar: ' + miss.join(','));
         info.push('neue Navigation: ' + Object.keys(seen).length + ' Ansichten über 5 Bereiche + Zahnrad');

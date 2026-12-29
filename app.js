@@ -1,7 +1,7 @@
 'use strict';
 
 const MON = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
-const LABELS = { home:'Home', eingabe:'Eingabe', auswertung:'Übersicht', cashflow:'Cashflow', budget:'Budget', reports:'Reports', objekte:'Objekte', gehalt:'Gehalt', vermoegen:'Vermögen', rente:'Rentenplanung', fixkosten:'Fixkosten', einstellungen:'Einstellungen', mehr:'Mehr', import:'Import', steuern:'Steuern' };
+const LABELS = { home:'Home', eingabe:'Eingabe', auswertung:'Übersicht', cashflow:'Cashflow', budget:'Budget', reports:'Reports', objekte:'Objekte', gehalt:'Gehalt', vermoegen:'Vermögen', rente:'Rentenplanung', fixkosten:'Fixkosten', einstellungen:'Einstellungen', mehr:'Mehr', import:'Import', steuern:'Steuern', liste:'Liste' };
 const MEHR_PAGES = ['gehalt','fixkosten','objekte','einstellungen'];
 const ICONS  = {
   cat_lebensmittel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
@@ -863,6 +863,7 @@ function nav(id) {
   if (id === 'auswertung') setTimeout(avInit, 80);
   if (id === 'cashflow')   setTimeout(cfInit, 80);
   if (id === 'reports')    setTimeout(rp2Init, 80);
+  if (id === 'liste')      setTimeout(blInit, 80);
   if (id === 'budget')     setTimeout(bgtInit, 80);
   if (id === 'gehalt')    setTimeout(ghInit, 80);
   if (id === 'vermoegen') setTimeout(vmInit, 80);
@@ -889,7 +890,7 @@ var NN_AREAS = [
   { k:'buchungen',  t:'Buchungen',  ico:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/>',
     subs:[['eingabe','Eingabe'],['import','Import'],['fixkosten','Fixkosten']] },
   { k:'auswertung', t:'Auswertung', ico:'<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
-    subs:[['auswertung','Kategorien'],['objekte','Objekte'],['cashflow','Jahr'],['reports','Liste']] },
+    subs:[['auswertung','Kategorien'],['objekte','Objekte'],['cashflow','Jahr'],['liste','Liste']] },
   { k:'vermoegen',  t:'Vermögen',   ico:'<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>',
     subs:[['vermoegen','Vermögen']] },
   { k:'planung',    t:'Planung',    ico:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
@@ -1555,6 +1556,7 @@ function etxSave() {
   toast('Eintrag aktualisiert');
   _etxId = null;
   renderEntries();
+  blRefresh();
   if (document.getElementById('p-auswertung') && document.getElementById('p-auswertung').classList.contains('active')) avRender();
 }
 
@@ -1938,6 +1940,7 @@ function avBC(){
   store.transactions.forEach(function(tx){
     if(avMonths().indexOf(tx.date)<0)return;
     if(tx.objectId&&arch[tx.objectId])return; // M4: archiviertes Objekt
+    if(!pfMatch(tx))return;
     // M3: gelöschte categoryId nicht still verschlucken — als "Ohne Kategorie" sammeln,
     // sonst weicht die Übersichts-Summe von Budget/Reports ab.
     var cat=cats[tx.categoryId]||{id:'_uncat',name:'Ohne Kategorie',color:'var(--cat-slate)'};
@@ -1973,6 +1976,7 @@ function avRender(){
     }
   }
   var pk=document.getElementById('av-picker');if(pk)pk.value=avS.year+'-'+String(avS.month).padStart(2,'0')+'-01';
+  var pf=document.getElementById('av-person');if(pf)pf.innerHTML=pfSegHtml();
   avKpis();
   if(avS.detail&&avRenderDetail()){avShowDetail(true);return;}
   avS.detail=null;avShowDetail(false);
@@ -1986,7 +1990,9 @@ function avSum(ms){
   FP.Store.Transactions.getAll().forEach(function(tx){
     if(!set[tx.date])return;
     if(tx.objectId&&arch[tx.objectId])return;
-    total+=Number(tx.amount);count++;act[tx.date]=true;
+    act[tx.date]=true;            // Ø-Nenner: Monate mit irgendeiner Buchung, unabhängig von der Person
+    if(!pfMatch(tx))return;
+    total+=Number(tx.amount);count++;
   });
   return {total:total,count:count,months:Object.keys(act).length};
 }
@@ -2027,10 +2033,11 @@ function avKpis(){
     var n=FP.Calculator.householdNetIncome(m);
     if(n>0){net+=n;spent+=avSum([m]).total;nSal++;}
   });
-  var sqVal='—',sqSub='Kein Gehalt erfasst';
+  var sqVal='—',sqSub='Kein Gehalt erfasst',sqCls='av-kpi-spar';
   if(net>0){
     var q=Math.round((net-spent)/net*100);
     sqVal=(q<0?'−':'')+Math.abs(q)+' %';
+    if(q<0)sqCls+=' neg';
     sqSub='vom Netto'+(avS.mode==='monat'?'':' · '+nSal+' Monat'+(nSal===1?'':'e'));
   }
   function card(cls,lbl,val,sub){
@@ -2040,7 +2047,9 @@ function avKpis(){
   el.innerHTML=
     card('rp2-kpi-total','Ausgaben',eur(cur.total),cur.count+' Buchung'+(cur.count===1?'':'en'))+
     card('rp2-kpi-avg',avgLbl,eur(avg),avgSub)+
-    card('av-kpi-spar','Sparquote',sqVal,sqSub);
+    // Eine Person gewählt → keine Sparquote: Gehalt und Fixkosten gehören dem Haushalt, die Quote wäre falsch
+    (pfPerson()==='alle'?card(sqCls,'Sparquote',sqVal,sqSub):'');
+  el.classList.toggle('two',pfPerson()!=='alle');
 }
 // Aktualisiert Spalten-Header-Bezeichnung je nach View
 function avUpdateTblHeader(){
@@ -2163,6 +2172,7 @@ function avBCObj(){
     if(!tx.objectId)return;
     var obj=objMap[tx.objectId];
     if(!obj||obj.status==='archiviert')return;
+    if(!pfMatch(tx))return;
     if(!bo[tx.objectId]){
       bo[tx.objectId]={obj:obj,total:0,count:0,byCat:{},
         color:AV_OBJ_COLORS[colorIdx%AV_OBJ_COLORS.length]};
@@ -2283,7 +2293,7 @@ function avShowDetail(on){
 function avCatTxs(ms,id,objId){
   var set={},arch=_archObjSet();ms.forEach(function(m){set[m]=true;});
   return FP.Store.Transactions.getAll().filter(function(tx){
-    if(!set[tx.date]||tx.categoryId!==id)return false;
+    if(!set[tx.date]||tx.categoryId!==id||!pfMatch(tx))return false;
     return objId?tx.objectId===objId:!(tx.objectId&&arch[tx.objectId]);
   });
 }
@@ -8605,17 +8615,23 @@ function rp2RenderTxList(txs) {
 }
 
 function rp2ExportExcel(btn) {
+  txExportExcel(btn, rp2Filter, function(cats) {
+    return 'Report_' + (_rp2.cats.map(function(id) { return cats[id] ? cats[id].name : id; }).join(', ').replace(/[^a-zA-ZäöüÄÖÜ0-9_]/g, '_').substring(0, 30) || 'Kategorien');
+  }, false);
+}
+// getTxs: liefert die gefilterten Buchungen, nameFn(cats): Dateiname ohne Datum, withPerson: zusätzliche Spalte Person
+function txExportExcel(btn, getTxs, nameFn, withPerson) {
   if (typeof XLSX === 'undefined') {
     if (btn) { btn.disabled = true; btn.textContent = 'Lädt…'; }
     var _svgIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Excel';
     _loadXLSX(
-      function() { if (btn) { btn.disabled = false; btn.innerHTML = _svgIcon; } rp2ExportExcel(null); },
+      function() { if (btn) { btn.disabled = false; btn.innerHTML = _svgIcon; } txExportExcel(null, getTxs, nameFn, withPerson); },
       function() { if (btn) { btn.disabled = false; btn.innerHTML = _svgIcon; } toast('Fehler: Excel-Bibliothek konnte nicht geladen werden'); }
     );
     return;
   }
 
-  var txs = rp2Filter();
+  var txs = getTxs().slice();
   txs.sort(function(a, b) { var da = rp2TxISO(a)||'', db = rp2TxISO(b)||''; return da < db ? -1 : da > db ? 1 : 0; });
 
   var cats = {};
@@ -8624,7 +8640,7 @@ function rp2ExportExcel(btn) {
   FP.Store.Objects.getAll().forEach(function(o) { objs[o.id] = o; });
 
   // Sheet 1: Transaktionen
-  var txRows = [['Datum','Betrag (€)','Kategorie','Objekt','Notiz']];
+  var txRows = [['Datum','Betrag (€)','Kategorie','Objekt','Notiz'].concat(withPerson ? ['Person', 'Bezeichnung'] : [])];
   txs.forEach(function(tx) {
     var cat = tx.categoryId ? cats[tx.categoryId] : null;
     var obj = tx.objectId   ? objs[tx.objectId]   : null;
@@ -8634,7 +8650,7 @@ function rp2ExportExcel(btn) {
       cat && cat.name !== 'undefined' ? (cat.name || '') : '',
       obj && obj.name !== 'undefined' ? (obj.name || '') : '',
       tx.note && tx.note !== 'undefined' ? (tx.note || '') : ''
-    ]);
+    ].concat(withPerson ? [ghIncPersonLabel(FP.txPerson(tx)), tx.rawName || ''] : []));
   });
 
   // Sheet 2: Monats-Breakdown
@@ -8652,7 +8668,6 @@ function rp2ExportExcel(btn) {
   });
   sumRows.push(['Gesamt', total, 100]);
 
-  var catNames = _rp2.cats.map(function(id) { return cats[id] ? cats[id].name : id; }).join(', ');
   var dateStr = new Date().toISOString().substring(0, 10).replace(/-/g, '');
 
   var wb  = XLSX.utils.book_new();
@@ -8661,10 +8676,234 @@ function rp2ExportExcel(btn) {
   var ws2 = XLSX.utils.aoa_to_sheet(sumRows);
   XLSX.utils.book_append_sheet(wb, ws2, 'Monats-Übersicht');
 
-  var fname = 'Report_' + (catNames.replace(/[^a-zA-ZäöüÄÖÜ0-9_]/g, '_').substring(0, 30) || 'Kategorien') + '_' + dateStr + '.xlsx';
+  var fname = nameFn(cats) + '_' + dateStr + '.xlsx';
   XLSX.writeFile(wb, fname);
   toast('Excel-Export heruntergeladen');
 }
+
+// ── Buchungsliste mit Filtern + Personen-Umschalter (Schritt 3b Teil 1, 29.12.2026) ──
+// Nur neue Navigation. Reine Ansicht: liest Buchungen, speichert nichts; die Filter gelten bis zum Neuladen.
+// Die Person gilt gemeinsam für Liste und Auswertung › Kategorien. Bewusst NICHT für Start, Vermögen, Planung:
+// Gehalt und Fixkosten gehören dem Haushalt, eine Sparquote je Person wäre falsch.
+var _pf = 'alle';
+function pfHasPartner() {
+  return !!FP.Store.Settings.get().partnerEnabled || FP.Store.Transactions.getAll().some(function(t) { return FP.txPerson(t) === 'person_2'; });
+}
+function pfPerson() { return NN_ON ? _pf : 'alle'; }
+function pfMatch(tx) { var p = pfPerson(); return p === 'alle' || FP.txPerson(tx) === p; }
+function pfSet(p) {
+  _pf = p;
+  if (document.getElementById('p-auswertung').classList.contains('active')) avRender();
+  blRefresh();
+}
+function pfSegHtml() {
+  if (!NN_ON || !pfHasPartner()) return '';
+  return '<div class="pf-seg" role="group" aria-label="Person">' + ['alle', 'person_1', 'person_2'].map(function(p) {
+    return '<button class="' + (_pf === p ? 'on' : '') + '" aria-pressed="' + (_pf === p) + '" onclick="pfSet(\'' + p + '\')">' +
+      (p === 'alle' ? 'Alle' : esc(ghIncPersonLabel(p))) + '</button>';
+  }).join('') + '</div>';
+}
+
+var blS = { kind: 'month', y: 0, m: 0, cats: [], obj: '', open: {}, sheet: '' };
+var BL_OPEN_MAX = 60;   // bis zu so vielen Treffern sind alle Monate aufgeklappt, darüber nur der neueste
+function blPad(n) { return String(n).padStart(2, '0'); }
+function blInit() {
+  if (!blS.y) blNow();
+  blRender();
+}
+function blNow() { var d = new Date(); blS.y = d.getFullYear(); blS.m = d.getMonth() + 1; }
+function blRefresh() { var p = document.getElementById('p-liste'); if (p && p.classList.contains('active')) blRender(); }
+// Monate von–bis als 'JJJJ-MM' (Buchungen haben immer einen Monat, den Tag nicht immer)
+function blRange() {
+  var y = blS.y, m = blS.m;
+  if (blS.kind === 'all')  return { label: 'Gesamt', from: '', to: '' };
+  if (blS.kind === 'year') return { label: String(y), from: y + '-01', to: y + '-12' };
+  if (blS.kind === 'quarter') {
+    var q = Math.ceil(m / 3);
+    return { label: 'Q' + q + ' ' + y, from: y + '-' + blPad(q * 3 - 2), to: y + '-' + blPad(q * 3) };
+  }
+  return { label: RP2_MLAB[m - 1] + ' ' + y, from: y + '-' + blPad(m), to: y + '-' + blPad(m) };
+}
+function blShift(d) {
+  if (blS.kind === 'year') blS.y += d;
+  else {
+    var n = blS.y * 12 + blS.m - 1 + d * (blS.kind === 'quarter' ? 3 : 1);
+    blS.y = Math.floor(n / 12); blS.m = n % 12 + 1;
+  }
+  blS.open = {};
+  blRender();
+}
+function blKey(tx) { return (rp2TxISO(tx) || '').substring(0, 7); }
+function blInRange(tx, r) { var k = blKey(tx); return !!k && (!r.from || (k >= r.from && k <= r.to)); }
+// Alle Filter außer dem Zeitraum
+function blMatcher() {
+  var q = (document.getElementById('bl-search').value || '').toLowerCase().trim();
+  var cats = {}, objs = {}, arch = _archObjSet(), sel = {};
+  FP.Store.Categories.getAll().forEach(function(c) { cats[c.id] = c; });
+  FP.Store.Objects.getAll().forEach(function(o) { objs[o.id] = o; });
+  blS.cats.forEach(function(id) { sel[id] = true; });
+  return function(tx) {
+    if (!pfMatch(tx)) return false;
+    // Archivierte Objekte zählen nirgends mit — außer man wählt genau dieses Objekt
+    if (blS.obj ? tx.objectId !== blS.obj : (tx.objectId && arch[tx.objectId])) return false;
+    var c = cats[tx.categoryId];
+    if (blS.cats.length && !sel[tx.categoryId] && !(c && c.parentId && sel[c.parentId])) return false;
+    if (!q) return true;
+    var o = objs[tx.objectId];
+    return [tx.note, tx.rawName, c && c.name, o && o.name].some(function(s) { return (s || '').toLowerCase().indexOf(q) >= 0; }) || amountMatches(q, tx.amount);
+  };
+}
+function blFilter() {
+  var r = blRange(), ok = blMatcher();
+  return FP.Store.Transactions.getAll().filter(function(tx) { return blInRange(tx, r) && ok(tx); });
+}
+// Ø wie in der Auswertung: Monat → letzte 12 Monate, sonst der Zeitraum; Nenner = Monate mit irgendeiner Buchung
+function blAvg(txs) {
+  var r = blRange(), sum = function(l) { return l.reduce(function(s, t) { return s + Number(t.amount); }, 0); };
+  if (blS.kind !== 'month') {
+    var n = rp2CountMonths(r.from ? { from: r.from + '-01', to: r.to + '-31' } : {});
+    return { lbl: 'Ø / Monat', val: n ? sum(txs) / n : 0 };
+  }
+  var f = blS.y * 12 + blS.m - 12, r12 = { from: Math.floor(f / 12) + '-' + blPad(f % 12 + 1), to: r.to }, ok = blMatcher();
+  var n12 = rp2CountMonths({ from: r12.from + '-01', to: r12.to + '-31' });
+  return { lbl: 'Ø 12 Monate', val: n12 ? sum(FP.Store.Transactions.getAll().filter(function(t) { return blInRange(t, r12) && ok(t); })) / n12 : 0 };
+}
+function blCatLabel() {
+  if (!blS.cats.length) return 'Kategorie';
+  var c = FP.Store.Categories.getAll().find(function(x) { return x.id === blS.cats[0]; });
+  return (c ? c.name : 'Kategorie') + (blS.cats.length > 1 ? ' +' + (blS.cats.length - 1) : '');
+}
+function blObjLabel() {
+  var o = blS.obj && FP.Store.Objects.getAll().find(function(x) { return x.id === blS.obj; });
+  return o ? o.name : 'Objekt';
+}
+function blRenderFilters() {
+  var down = nnSvg('<path d="m6 9 6 6 6-6"/>', 14), p = pfPerson();
+  function chip(k, label, on) {
+    return '<button class="bl-chip' + (on ? ' on' : '') + '" data-f="' + k + '" onclick="blOpen(\'' + k + '\')"><span>' + esc(label) + '</span>' + down + '</button>';
+  }
+  var arrows = blS.kind !== 'all', any = blS.cats.length || blS.obj || p !== 'alle';
+  document.getElementById('bl-filters').innerHTML =
+    '<div class="bl-period">' +
+      (arrows ? '<button class="av-arr" onclick="blShift(-1)" aria-label="Zeitraum zurück">&#8249;</button>' : '') +
+      chip('zeit', blRange().label, false) +
+      (arrows ? '<button class="av-arr" onclick="blShift(1)" aria-label="Zeitraum vor">&#8250;</button>' : '') +
+    '</div><div class="bl-chips">' +
+      chip('kat', blCatLabel(), blS.cats.length > 0) +
+      chip('obj', blObjLabel(), !!blS.obj) +
+      (pfHasPartner() ? chip('person', p === 'alle' ? 'Person' : ghIncPersonLabel(p), p !== 'alle') : '') +
+      (any ? '<button class="bl-reset" onclick="blReset()">Zurücksetzen</button>' : '') +
+    '</div>';
+}
+function blReset() { blS.cats = []; blS.obj = ''; blS.open = {}; _pf = 'alle'; blRender(); }
+function blRender() {
+  blRenderFilters();
+  var txs = blFilter(), total = txs.reduce(function(s, t) { return s + Number(t.amount); }, 0), avg = blAvg(txs);
+  function card(cls, lbl, val) {
+    return '<div class="rp2-kpi-card ' + cls + '"><div class="cf-kpi-lbl">' + lbl + '</div><div class="cf-kpi-val">' + val + '</div></div>';
+  }
+  document.getElementById('bl-kpis').innerHTML =
+    card('rp2-kpi-total', 'Summe', eur(total)) + card('rp2-kpi-count', 'Buchungen', String(txs.length)) + card('rp2-kpi-avg', avg.lbl, eur(avg.val));
+
+  var list = document.getElementById('bl-list');
+  if (!txs.length) { list.innerHTML = '<div class="rp2-hint">Keine Buchungen für diese Auswahl</div>'; return; }
+  var cats = {}, objs = {}, by = {};
+  FP.Store.Categories.getAll().forEach(function(c) { cats[c.id] = c; });
+  FP.Store.Objects.getAll().forEach(function(o) { objs[o.id] = o; });
+  txs.forEach(function(t) { var k = blKey(t); (by[k] = by[k] || []).push(t); });
+  var keys = Object.keys(by).sort().reverse();
+  list.innerHTML = '<div class="bl-head"><span class="rp2-tx-title">Buchungen</span>' +
+    '<button class="rp2-export-btn" onclick="blExport(this)">' + nnSvg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>', 14) + ' Excel</button></div>' +
+    '<div class="av-cd-card">' + keys.map(function(k, i) {
+      var l = by[k], open = blS.open[k] !== undefined ? blS.open[k] : (i === 0 || txs.length <= BL_OPEN_MAX);
+      var sum = l.reduce(function(s, t) { return s + Number(t.amount); }, 0), p = k.split('-');
+      return '<button class="av-cd-mo-hdr bl-month" aria-expanded="' + open + '" onclick="blToggle(\'' + k + '\',' + !open + ')">' +
+        '<span>' + (open ? '▾ ' : '▸ ') + RP2_MLAB[+p[1] - 1] + ' ' + esc(p[0]) + '<span class="bl-n">' + l.length + '</span></span><span>' + blEur(sum) + '</span></button>' +
+        (open ? blRows(l, cats, objs) : '');
+    }).join('') + '</div>';
+}
+function blEur(v) { return (v < 0 ? '+ ' : '') + eur(Math.abs(v)); }   // Ausgabe ohne Zeichen, Erstattung mit „+“ wie in der Auswertung
+function blToggle(k, on) { blS.open[k] = on; blRender(); }
+function blRows(l, cats, objs) {
+  l = l.slice().sort(function(a, b) {
+    var ka = txSortKey(a) + (a.createdAt || ''), kb = txSortKey(b) + (b.createdAt || '');
+    return ka < kb ? 1 : ka > kb ? -1 : 0;
+  });
+  return l.map(function(t) {
+    var c = cats[t.categoryId], o = objs[t.objectId], cn = c ? c.name : 'Ohne Kategorie', iso = t.dateISO || '';
+    // Groß: Laden/Bezeichnung statt Kategoriename; beim Import Bankname ohne den langen Verwendungszweck (wie „Letzte Einträge“)
+    var imp = t.source === 'import', raw = t.rawName && t.rawName !== cn ? t.rawName : '';
+    var name = raw || t.note || cn, sub = [cn, o && o.name, imp && raw ? '' : t.note].filter(function(s) { return s && s !== name; });
+    return '<div class="av-cd-tx" onclick="editTx(\'' + esc(t.id) + '\')"><div class="av-cd-tx-day">' + (iso.length === 10 ? esc(iso.substring(8) + '.' + iso.substring(5, 7) + '.') : '') + '</div>' +
+      '<div class="av-kat-dot" style="background:' + esc(c && c.color || 'var(--cat-slate)') + '"></div>' +
+      '<div class="av-cd-tx-lbl"><div class="av-cd-tx-name">' + esc(name) + txPersonTag(t) + '</div>' +
+      (sub.length ? '<div class="av-cd-tx-note">' + esc(sub.join(' · ')) + '</div>' : '') + '</div>' +
+      '<div class="av-cd-tx-amt" style="color:' + (t.amount < 0 ? 'var(--green)' : 'var(--tx)') + '">' + blEur(Number(t.amount)) + '</div></div>';
+  }).join('');
+}
+function blExport(btn) {
+  txExportExcel(btn, blFilter, function() { return 'Buchungen_' + blRange().label.replace(/ /g, '_'); }, true);
+}
+
+/* Auswahl-Blatt: jede Änderung wirkt sofort, „Fertig“ schließt nur */
+function blOpen(k) {
+  blS.sheet = k;
+  document.getElementById('bl-sheet-ttl').textContent = { zeit: 'Zeitraum', kat: 'Kategorien', obj: 'Objekt', person: 'Person' }[k];
+  blSheet();
+  openM('m-bl');
+}
+function blSheet() {
+  var el = document.getElementById('bl-sheet'), k = blS.sheet, h = '';
+  function opt(type, on, call, label, sub) {
+    return '<label class="bl-opt' + (sub ? ' sub' : '') + '"><input type="' + type + '" name="bl-o"' + (on ? ' checked' : '') + ' onchange="' + call + '">' + esc(label) + '</label>';
+  }
+  if (k === 'zeit') {
+    h = '<div class="pf-seg">' + [['month', 'Monat'], ['quarter', 'Quartal'], ['year', 'Jahr'], ['all', 'Gesamt']].map(function(x) {
+      return '<button class="' + (blS.kind === x[0] ? 'on' : '') + '" onclick="blSetKind(\'' + x[0] + '\')">' + x[1] + '</button>';
+    }).join('') + '</div>';
+    if (blS.kind !== 'all') {
+      var ys = FP.Calculator.getAvailableYears(), now = new Date().getFullYear();
+      [now, blS.y].forEach(function(y) { if (ys.indexOf(y) < 0) ys.push(y); });
+      ys.sort(function(a, b) { return b - a; });
+      var o = function(v, t, on) { return '<option value="' + v + '"' + (on ? ' selected' : '') + '>' + t + '</option>'; };
+      h += '<div class="bl-sheet-row">' +
+        (blS.kind === 'month' ? '<select class="fs" aria-label="Monat" onchange="blSetYM(null,+this.value)">' + RP2_MLAB.map(function(t, i) { return o(i + 1, t, blS.m === i + 1); }).join('') + '</select>' : '') +
+        (blS.kind === 'quarter' ? '<select class="fs" aria-label="Quartal" onchange="blSetYM(null,+this.value*3)">' + [1, 2, 3, 4].map(function(q) { return o(q, 'Q' + q, Math.ceil(blS.m / 3) === q); }).join('') + '</select>' : '') +
+        '<select class="fs" aria-label="Jahr" onchange="blSetYM(+this.value,null)">' + ys.map(function(y) { return o(y, y, y === blS.y); }).join('') + '</select></div>';
+    }
+  } else if (k === 'kat') {
+    var all = FP.Store.Categories.getAll().slice().sort(function(a, b) { return (a.name || '').localeCompare(b.name || '', 'de'); }), ids = {};
+    all.forEach(function(c) { ids[c.id] = true; });
+    h = '<button class="bl-reset" onclick="blClearCats()">Alle Kategorien</button>' + all.filter(function(c) { return !c.parentId || !ids[c.parentId]; }).map(function(c) {
+      var on = blS.cats.indexOf(c.id) >= 0;
+      return opt('checkbox', on, "blCat('" + esc(c.id) + "')", c.name) +
+        (on ? '' : all.filter(function(s) { return s.parentId === c.id; }).map(function(s) {   // Oberkategorie gewählt = Unterkategorien sind schon drin
+          return opt('checkbox', blS.cats.indexOf(s.id) >= 0, "blCat('" + esc(s.id) + "')", s.name, true);
+        }).join(''));
+    }).join('');
+  } else if (k === 'obj') {
+    h = opt('radio', !blS.obj, "blObj('')", 'Alle Buchungen') + obSortList(FP.Store.Objects.getAll().slice()).map(function(x) {
+      return opt('radio', blS.obj === x.id, "blObj('" + esc(x.id) + "')", x.name + (x.status === 'archiviert' ? ' (archiviert)' : ''));
+    }).join('');
+  } else {
+    h = ['alle', 'person_1', 'person_2'].map(function(p) { return opt('radio', _pf === p, "pfSet('" + p + "')", p === 'alle' ? 'Alle' : ghIncPersonLabel(p)); }).join('');
+  }
+  el.innerHTML = h;
+}
+function blSetKind(k) { if (k !== 'all' && !blS.y) blNow(); blS.kind = k; blS.open = {}; blSheet(); blRender(); }
+function blSetYM(y, m) { if (y) blS.y = y; if (m) blS.m = m; blS.open = {}; blRender(); }
+function blClearCats() { blS.cats = []; blSheet(); blRender(); }
+function blCat(id) {
+  var i = blS.cats.indexOf(id);
+  if (i >= 0) blS.cats.splice(i, 1);
+  else {
+    // Oberkategorie ersetzt ihre einzeln gewählten Unterkategorien
+    var kids = {}; FP.Store.Categories.getAll().forEach(function(c) { if (c.parentId === id) kids[c.id] = true; });
+    blS.cats = blS.cats.filter(function(x) { return !kids[x]; }).concat(id);
+  }
+  blSheet(); blRender();
+}
+function blObj(id) { blS.obj = id; blRender(); }
 
 // Neue Navigation (Test-Schalter) vor den Tooltips aufbauen, damit auch ihre Einträge einen Tooltip bekommen.
 // Die Skripte stehen am Ende von <body>, das HTML ist hier schon da.

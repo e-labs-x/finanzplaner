@@ -4,6 +4,20 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
 
 ---
 
+## 👀 Schritt 3b Teil 1: Buchungsliste mit Filtern + Personen-Umschalter (29.12.2026, `?v=20261229b`) — nur neue Navigation
+- Seite `p-liste` unter Auswertung, letzter Reiter (`bl*` in app.js): Suche (Text/Betrag/Kategorie/Objekt), Zeitraum mit ‹ ›, Kategorie (mehrere), Objekt, Person;
+  Summe/Anzahl/Ø (Regel wie Auswertung), Monate auf-/zuklappbar, Zeile antippen = bearbeiten, Excel mit Person + Bezeichnung.
+- Alte Reports (`p-reports`) unverändert, nur noch in der alten Navigation erreichbar.
+- Personen-Umschalter Alle | Person 1 | Person 2 (`pf*`) gilt für Liste und Auswertung › Kategorien, **nicht für die ganze App**
+  (Nutzer-OK 29.12.: Gehalt/Fixkosten gehören dem Haushalt). Bei einer Person keine Sparquote. Negative Sparquote jetzt rot.
+- Prüfung `liste.js` (390 px, Summen unabhängig aus Rohdaten). `einnahmen`/`import.test.js`: Attrappe kannte `mergePlan` nicht —
+  rot, sobald echte Daten einen Ruhestandsplan enthielten (App selbst war richtig).
+- [x] Platz der Liste: Nutzer-Entscheid 29.12. = Auswertung (wie schon am 27.11.), nicht Buchungen wie im Konzept.
+- [x] Freigabe zum Veröffentlichen (29.12.2026).
+- [ ] Sichtkontrolle auf dem iPhone. Danach Teil 2: Objekte-Karten.
+
+---
+
 ## 🆕 Rente-Tab: Rechenfehler behoben (29.12.2026, `?v=20261229a`) — Schritt 0 des Ruhestandsrechners
 - Betriebsrente, Rürup, weitere Renten und Einmalzahlungen: Vertragsbetrag gilt in Euro des Auszahlungsjahres → Umrechnung in heutige Kaufkraft.
 - Steuertarif 2026 (vorher 2025), Ertragsanteil-Tabelle vollständig, Rürup-Hinweis nutzt dieselbe Funktion wie die Rechnung.

@@ -25,6 +25,7 @@ wird der Push abgebrochen.
 |---|---|---|
 | Selbsttests | `../tests.html` | Store-Funktionen auf einem isolierten Standard-Datensatz |
 | Vorlagen-Regel | `lib/vorlagen.test.js` (Node) | Kein Hin und Her beim Start, keine Doppelbuchung, Fixkosten-Liste = gebucht, ↕ / ✏️ / Löschen / Papierkorb / Verschieben mit echten Daten, Migration wiederholbar |
+| Buchungsliste | `lib/liste.js` | Neue Navigation, 390 px: Summe/Anzahl je Zeitraum, Person, Kategorie, Objekt gegen Rohdaten; Suche; Antippen → bearbeiten; Excel; Person in der Auswertung, Farbe der Sparquote |
 | Fristen | `lib/fristen.test.js` (Node) + `lib/fristen.js` | „Kündbar bis“: alte Daten unverändert, Datenversion bleibt 6, eintragen/ändern/entfernen, Frist übersteht ↕ (auch in alter App), Löschen einer Fassung und Umbenennen, Zusammenführen = jüngere Änderung gewinnt; „Nächste Fristen“ richtig sortiert, ohne beendete Verträge; Bedienung über das Formular |
 | Robustheit | `lib/robust.test.js` (Node) | Papierkorb für Anlagen/Freistellungsaufträge, Wiederherstellen ohne Doppel, Rentenrechnung meldet fehlende Eingaben statt 0, Service Worker nimmt bei hängendem Netz nach 3 s den Cache |
 | Rente | `lib/rente.test.js` (Node) | Steuertarif 2026 an den Zonengrenzen, Ertragsanteil, Vertragsbeträge in heutiger Kaufkraft, abgewählte Anlagen zählen nicht (Vermögen gleich), Alter der Kinder wächst mit, Ruhestandsplan: Prüfung der Werte, jüngere Änderung je Feld gewinnt, Reihenfolge egal, Datenversion bleibt 6 |

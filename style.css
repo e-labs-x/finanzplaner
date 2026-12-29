@@ -771,10 +771,13 @@ button { cursor: pointer; border: none; background: none; }
 .rp2-kpi-row.av-kpis{margin-bottom:0}
 .av-kpi-spar{border-top:3px solid var(--green);background:linear-gradient(180deg,var(--green-lt) 0%,var(--surf) 60%)}
 .av-kpi-spar .cf-kpi-val{color:var(--green)}
+.av-kpi-spar.neg{border-top-color:var(--red);background:linear-gradient(180deg,var(--red-lt) 0%,var(--surf) 60%)}
+.av-kpi-spar.neg .cf-kpi-val{color:var(--red)}
+.rp2-kpi-row.av-kpis.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .av-kpi-sub{font-size:12px;color:var(--tx3);margin-top:6px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:767px){
   .rp2-kpi-row.av-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .av-kpis .rp2-kpi-total{grid-column:1/-1}
+  .av-kpis:not(.two) .rp2-kpi-total{grid-column:1/-1}
 }
 .av-kat-card{background:var(--surf);border:1px solid var(--brd);border-radius:var(--r);overflow:hidden;box-shadow:var(--sh)}
 .av-kat-hdr{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px;border-bottom:1px solid var(--brd);gap:10px}
@@ -1859,6 +1862,37 @@ body.nn .nn-sub.show::-webkit-scrollbar { display: none; }
 .nn-gear:hover { background: var(--surf2); }
 .nn-gear.active { color: var(--blue); }
 .nn-gear .bn-sync-badge { top: 2px; right: 4px; }
+/* Buchungsliste mit Filtern + Personen-Umschalter (Schritt 3b Teil 1) */
+.bl-wrap { max-width: 720px; display: flex; flex-direction: column; gap: 12px; }
+.bl-wrap .rp2-kpi-row { margin-bottom: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 599px) {   /* iPhone: Platz für sechsstellige Summen */
+  .bl-wrap .rp2-kpi-row { grid-template-columns: minmax(0, 1.12fr) minmax(0, .85fr) minmax(0, 1.03fr); }
+  .bl-wrap .rp2-kpi-card { padding: 14px 10px; }
+}
+.bl-period { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.bl-period .bl-chip { font-size: 16px; font-weight: 600; color: var(--tx); min-width: 120px; justify-content: center; }
+.bl-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.bl-chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 36px; padding: 6px 12px;
+  border: 1px solid var(--brd); border-radius: 999px; background: var(--surf); color: var(--tx2); font-size: 14px;
+}
+.bl-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bl-chip svg { flex-shrink: 0; }
+.bl-chip.on { background: var(--blue-lt); border-color: var(--blue); color: var(--blue); font-weight: 600; }
+.bl-reset { min-height: 36px; padding: 6px 8px; color: var(--blue); font-size: 14px; }
+.bl-month { width: 100%; cursor: pointer; font-weight: 600; color: var(--tx); font-size: 14px; }
+.bl-month .bl-n { font-weight: 400; color: var(--tx3); font-size: 12px; margin-left: 8px; }
+.bl-month:first-child { border-top: 0; }
+.bl-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.bl-opt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 4px; border-bottom: 1px solid var(--brd2); font-size: 14px; color: var(--tx); text-align: left; cursor: pointer; }
+.bl-opt input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--blue); }
+.bl-opt.sub { padding-left: 34px; }
+#m-bl .modal-acts { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); margin: 18px -20px calc(-20px - env(safe-area-inset-bottom)); padding: 12px 20px calc(20px + env(safe-area-inset-bottom)); background: var(--surf); border-top: 1px solid var(--brd2); }
+.bl-sheet-row { display: flex; gap: 10px; margin-top: 14px; }
+.pf-wrap:empty { display: none; }
+.pf-seg { display: inline-flex; max-width: 100%; padding: 3px; gap: 2px; background: var(--surf2); border: 1px solid var(--brd); border-radius: var(--r-sm); }
+.pf-seg button { min-height: 32px; padding: 5px 14px; border-radius: var(--r-sm); font-size: 14px; color: var(--tx2); }
+.pf-seg button.on { background: var(--surf); color: var(--tx); font-weight: 600; box-shadow: var(--sh); }
 .nn-page { max-width: 720px; }
 .nn-page .vm-fsa-card { margin-top: 0; }
 .nn-hint { font-size: 12px; color: var(--tx3); padding-top: 8px; line-height: 1.5; }

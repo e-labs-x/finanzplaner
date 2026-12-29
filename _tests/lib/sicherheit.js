@@ -88,6 +88,13 @@
     });
     add('Suche Waise', function () { srSearch('waisenbuchung'); if (document.getElementById('sr-results').textContent.indexOf('Ohne Kategorie') < 0) errs.push('Suche zeigt Buchung ohne Kategorie nicht'); });
     add('Reports alle', function () { nav('reports'); rp2SelectAll(); if (!rp2Filter().some(function (t) { return t.id === 'tx_waise'; })) errs.push('Reports: Alle waehlen blendet Buchung ohne Kategorie aus'); });
+    add('Buchungsliste alle', function () {
+      nav('liste'); blS.kind = 'all'; blS.y = blS.y || 2026; blS.m = blS.m || 1; blRender();
+      [].slice.call(document.querySelectorAll('#bl-list .bl-month')).forEach(function (b) { blS.open[b.getAttribute('onclick').match(/'(.+?)'/)[1]] = true; }); blRender();
+      if (!blFilter().some(function (t) { return t.id === 'tx_waise'; })) errs.push('Buchungsliste: Buchung ohne Kategorie fehlt');
+    });
+    ['zeit', 'kat', 'obj', 'person'].forEach(function (k) { add('Listenfilter ' + k, function () { blOpen(k); closeM('m-bl'); }); });
+    add('Listenfilter gewaehlt', function () { S.categories.forEach(function (c) { blS.cats = [c.id]; blRender(); }); blS.cats = []; S.objects.forEach(function (o) { blObj(o.id); }); blReset(); });
     add('Naechste Fristen alle', function () { nav('fixkosten'); fkToggleDeadlines(); if (!document.querySelector('#fk-deadlines .fk-dl-row')) errs.push('Naechste Fristen: keine Zeile'); });
     add('Frist Formular', function () { fkOpenEdit(S.recurring[0].id); closeM('m-fk'); });
     add('Vorlage loeschen fragt', function () {
