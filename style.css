@@ -1902,6 +1902,8 @@ body.nn #ob-wrap { max-width: 720px; }
 .obc-total { margin-top: 8px; font-size: 28px; font-weight: 600; color: var(--tx); font-variant-numeric: tabular-nums; }
 .obc-sub { margin-bottom: 12px; font-size: 12px; color: var(--tx3); }
 .obc-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-size: 14px; color: var(--tx); }
+.obc-rest { justify-content: space-between; margin-top: 4px; font-size: 12px; color: var(--tx3); }
+.obc-rest .obc-amt { font-weight: 400; }
 .obc-cat { width: 112px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .obc-track { flex: 1; height: 8px; border-radius: 999px; background: var(--surf2); overflow: hidden; }
 .obc-fill { display: block; height: 100%; border-radius: 999px; }

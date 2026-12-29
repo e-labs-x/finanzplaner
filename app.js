@@ -2537,9 +2537,12 @@ function obCardData(o){
   });
   var rows=Object.keys(by).map(function(k){return by[k];}).filter(function(r){return Math.abs(r.sum)>=0.005;})
     .sort(function(a,b){return Math.abs(b.sum)-Math.abs(a.sum);});
-  // Mehr als vier Kategorien: die drei größten + „Übrige“ (zusammen immer die Summe der Karte)
-  if(rows.length>4)rows=rows.slice(0,3).concat({name:'Übrige',color:'var(--cat-slate)',sum:rows.slice(3).reduce(function(a,r){return a+r.sum;},0)});
-  return {o:o,total:total,count:txs.length,first:months[0]||'',last:months[months.length-1]||'',rows:rows};
+  // Die fünf größten; der Rest als graue Zeile ohne Balken — als Balken „Übrige“ sah er falsch einsortiert aus
+  // (Nutzer 29.12.2026: 599 € unter 241 €). Zusammen immer die Summe der Karte; eine einzelne sechste wird gezeigt.
+  var rest=rows.length>6?rows.slice(5):[];
+  if(rest.length)rows=rows.slice(0,5);
+  return {o:o,total:total,count:txs.length,first:months[0]||'',last:months[months.length-1]||'',rows:rows,
+    restN:rest.length,rest:rest.reduce(function(a,r){return a+r.sum;},0)};
 }
 function obMonths(d){
   // Monate für den Ø: ab der ersten Buchung bis zur letzten (Gesamt) bzw. bis Jahresende/heute (Jahr)
@@ -2563,7 +2566,8 @@ function obCardHtml(d){
       return '<div class="obc-row"><span class="obc-cat">'+esc(r.name)+'</span>'+
         '<span class="obc-track"><span class="obc-fill" style="width:'+Math.max(2,Math.abs(r.sum)/max*100).toFixed(1)+'%;background:'+esc(r.color)+'"></span></span>'+
         '<span class="obc-amt"'+(r.sum<0?' style="color:var(--green)"':'')+'>'+obEur0(r.sum)+'</span></div>';
-    }).join('')+'</div>';
+    }).join('')+
+    (d.restN?'<div class="obc-row obc-rest"><span>'+d.restN+' weitere Kategorien</span><span class="obc-amt">'+obEur0(d.rest)+'</span></div>':'')+'</div>';
 }
 function obCardSort(l){
   var by=obS.sortBy,name=function(a,b){return a.o.name.localeCompare(b.o.name,'de');};

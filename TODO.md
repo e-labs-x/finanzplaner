@@ -19,6 +19,7 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
   Kategorien + Übrige, „Gesamt“ oder ein Jahr, Sortierung (Standard: zuletzt gebucht), ohne Buchungen/archiviert als kurze Liste; Buchungen in der
   Einzelansicht antippbar. Prüfung in `liste.js` gegen Rohdaten. Rückweg: Zeile `if(NN_ON){obRenderCards();return;}` in `obRenderGrid` entfernen.
 - [x] Teil 2: Freigabe zum Veröffentlichen (29.12.2026).
+- [x] Nutzer-Befund: „Übrige“ mit Balken wirkte falsch sortiert → fünf größte Kategorien, Rest als graue Zeile ohne Balken (`?v=20261229d`).
 - [ ] Teil 2: Sichtkontrolle auf dem iPhone.
 
 ---

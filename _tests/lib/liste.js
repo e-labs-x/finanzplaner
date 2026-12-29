@@ -127,7 +127,9 @@
             var l = T.filter(function (t) { return t.objectId === o.id && f(t); }), s = sum(l);
             ok(name + ' ' + o.type + ': Summe', Math.abs(e0(c.querySelector('.obc-total').textContent) - s) <= 0.51, c.querySelector('.obc-total').textContent + ' statt ' + s.toFixed(2));
             var k = [].slice.call(c.querySelectorAll('.obc-amt')).reduce(function (a, x) { return a + e0(x.textContent); }, 0);
-            ok(name + ' ' + o.type + ': Balken ergeben die Summe', Math.abs(k - s) <= 2.6, k + ' / ' + s.toFixed(2));
+            ok(name + ' ' + o.type + ': Balken ergeben die Summe', Math.abs(k - s) <= 3.6, k + ' / ' + s.toFixed(2));
+            var bars = [].slice.call(c.querySelectorAll('.obc-row:not(.obc-rest) .obc-amt')).map(function (x) { return Math.abs(e0(x.textContent)); });
+            ok(name + ' ' + o.type + ': Balken absteigend sortiert', bars.every(function (v, i) { return !i || bars[i - 1] >= v; }), bars.join());
             var sub = c.querySelector('.obc-sub').textContent;
             ok(name + ' ' + o.type + ': Buchungen', sub.indexOf(' ' + l.length + ' Buchung') >= 0, sub);
             ok(name + ' ' + o.type + ': Ø nur bei Nicht-Reisen', (sub.indexOf('Ø') >= 0) === (o.type !== 'reise'), sub);
