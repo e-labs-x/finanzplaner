@@ -78,6 +78,9 @@ check('Fehlt ruhestand.js (altes index.html nach einem Update), lädt die App tr
   const n = lade(storeSrc).Store.get().transactions.length; return [n > 0 && n === lade(rhSrc + '\n' + storeSrc).Store.get().transactions.length, n]; });
 check('Steuertarif und Beitragssätze stehen nur in ruhestand.js', () => !/12348\)|914\.51|kvFreibetragBav:|5512/.test(storeSrc) && /914\.51/.test(rhSrc));
 check('ruhestand.js: kein DOM, kein Store, kein Speicher', () => !/\bdocument\.|\bwindow\.|localStorage|FP\.Store/.test(rhSrc));
+check('Auftrag: Vermögen beim Aufhören von Hand (sechs Monate zu je 1.000 € gespart), Monate ohne Geld aufsteigend', () => {
+  const a = R.auftrag({ art: 'quote', e: allein() }), knapp = R.auftrag({ art: 'quote', e: allein({ vermoegen: { tagesgeld: 50000, depot: 0, einstand: 0 } }) });
+  return [near(R.verlauf(allein()).beiStop, 1006000, 0.01) && near(a.beiStop, 1006000, 1000) && a.stop === M(2030, 7) && knapp.quote === 0 && knapp.leer.length === 1000 && knapp.leer.every((m, i, l) => !i || m >= l[i - 1]) && R.auftrag({ art: 'sicher', e: allein() }) === R.sichereAusgaben(allein(), 1000, 7, 0.9), a.beiStop]; });
 // Übersetzung Store → Eingabe mit erfundenen Angaben
 const alles = rhSrc + '\n' + storeSrc;
 const erfunden = st => {

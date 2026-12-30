@@ -243,7 +243,7 @@ var FPRuhestand = (function () {
     var e = v.e, A = e.annahmen, ich = v.ich, pa = v.partner, S = SV_SAETZE;
     var cash = e.vermoegen.tagesgeld, akt = e.vermoegen.depot, basis = e.vermoegen.einstand;
     var infl = A.inflation, aR = A.aktienReal, cR = A.cashReal, preis = 1, idx = 1, hoch = 1;
-    var mInfl = 1, mAkt = 1, mCash = 1, aktBeiStop = null, leerAb = null, zeilen = [], y = null, jahr = null, zi = z ? z.ab : 0;
+    var mInfl = 1, mAkt = 1, mCash = 1, aktBeiStop = null, beiStop = null, leerAb = null, zeilen = [], y = null, jahr = null, zi = z ? z.ab : 0;
     var steuerLohn = pa ? steuer(0, pa.zvE) : 0;
 
     function neuesJahr(J) {
@@ -255,7 +255,7 @@ var FPRuhestand = (function () {
       }
       mInfl = Math.pow(1 + infl, 1 / 12); mAkt = Math.pow(1 + aR, 1 / 12); mCash = Math.pow(1 + cR, 1 / 12);
       y = { jahr: J, tagesgeld: 0, depot: 0, sparen: 0, lohnPartner: 0, nebenjob: 0, grv: 0, grvPartner: 0, vertraege: 0, erbe: 0,
-            ausgaben: 0, auto: 0, kv: 0, steuer: 0, kapSteuer: 0, entnahme: 0, saldo: 0, krisenMonate: 0 };
+            ausgaben: 0, studium: 0, auto: 0, kv: 0, steuer: 0, kapSteuer: 0, entnahme: 0, saldo: 0, krisenMonate: 0 };
       zeilen.push(y);
     }
     function steuer(a, b) { return e.splitting ? einkommensteuer(Math.max(0, a + b), true) : einkommensteuer(a, false) + einkommensteuer(b, false); }
@@ -294,10 +294,10 @@ var FPRuhestand = (function () {
         var sp = e.sparen.jahr / 12, spC = sp * (e.sparen.anteilTagesgeld || 0);
         cash += spC; akt += sp - spC; basis += sp - spC; y.sparen += sp; y.saldo += sp;
       } else {
-        if (aktBeiStop === null) aktBeiStop = akt;
+        if (aktBeiStop === null) { aktBeiStop = akt; beiStop = cash + akt; }
         var aus = e.ausgaben, ein = 0, i;
         if (idx < 0.8 * hoch) { aus -= e.ausgaben * (e.krise || 0); y.krisenMonate++; }
-        for (i = 0; i < v.studium.length; i++) if (m >= v.studium[i][0] && m < v.studium[i][1]) aus += e.studium.kosten;
+        for (i = 0; i < v.studium.length; i++) if (m >= v.studium[i][0] && m < v.studium[i][1]) { aus += e.studium.kosten; y.studium += e.studium.kosten; }
         var paArbeitet = !!pa && m < pa.ende, jobAktiv = !!e.nebenjob && m < ich.jobEnde;
         if (jobAktiv) { ein += e.nebenjob.netto; y.nebenjob += e.nebenjob.netto; }
         if (paArbeitet) { ein += pa.netto; y.lohnPartner += pa.netto; }
@@ -342,7 +342,7 @@ var FPRuhestand = (function () {
       if (nurOb && leerAb !== null) return { leerAb: leerAb };
       y.tagesgeld = cash; y.depot = akt;
     }
-    return { zeilen: zeilen, leerAb: leerAb, ende: cash + akt };
+    return { zeilen: zeilen, leerAb: leerAb, beiStop: beiStop, ende: cash + akt };
   }
 
   // ═════════════════════════════════════════════════════════════
@@ -361,17 +361,19 @@ var FPRuhestand = (function () {
     return werte;
   }
 
-  // Quote (0–1) und je Jahr das Band schlecht/mittel/gut (10 %, 50 %, 90 % der Verläufe)
+  // Quote (0–1), Monate, in denen das Geld ausging (aufsteigend), mittleres Vermögen beim Aufhören und je Jahr das Band schlecht/mittel/gut (10 %, 50 %, 90 % der Verläufe)
   function simulieren(e, n, startwert) {
-    var v = vorbereiten(e), w = zufall(v, n, startwert), ok = 0, i, k, werte = [];
+    var v = vorbereiten(e), w = zufall(v, n, startwert), ok = 0, i, k, werte = [], leer = [], stop = new Float64Array(n);
     for (k = 0; k < v.jahre; k++) werte.push(new Float64Array(n));
     for (i = 0; i < n; i++) {
       var r = verlauf(v, { werte: w, ab: i * v.jahre * 4 });
-      if (r.leerAb === null) ok++;
+      if (r.leerAb === null) ok++; else leer.push(r.leerAb);
+      stop[i] = r.beiStop;
       for (k = 0; k < v.jahre; k++) werte[k][i] = r.zeilen[k].tagesgeld + r.zeilen[k].depot;
     }
     var j0 = jahrVon(e.start);
-    return { quote: ok / n, band: werte.map(function (a, k) {
+    stop.sort(); leer.sort(function (a, b) { return a - b; });
+    return { quote: ok / n, leer: leer, beiStop: stop[Math.floor(0.5 * (n - 1))], band: werte.map(function (a, k) {
       a.sort();
       function q(x) { return a[Math.floor(x * (n - 1))]; }
       return { jahr: j0 + k, schlecht: q(0.1), mittel: q(0.5), gut: q(0.9) };
@@ -394,7 +396,16 @@ var FPRuhestand = (function () {
     return lo * 50;
   }
 
+  // Ein Rechenauftrag der Oberfläche: immer 1.000 Verläufe mit derselben Zufallsfolge, „sicher“ = reicht in 90 von 100 Fällen
+  function auftrag(a) {
+    if (a.art === 'sicher') return sichereAusgaben(a.e, 1000, 7, 0.9);
+    var r = simulieren(a.e, 1000, 7), v = vorbereiten(a.e);
+    r.zeilen = verlauf(v, null).zeilen; r.stop = v.stop;
+    return r;
+  }
+
   return {
+    auftrag: auftrag,
     einkommensteuer: einkommensteuer, besteuerungsanteil: besteuerungsanteil, ertragsanteil: ertragsanteil,
     versorgungsfreibetrag: versorgungsfreibetrag, zvEAusNetto: zvEAusNetto, jobAusNetto: jobAusNetto, SV_SAETZE: SV_SAETZE, pvSatzNachKindern: pvSatzNachKindern,
     monat: monat, studienbeginn: studienbeginn, vorbereiten: vorbereiten,
@@ -402,4 +413,7 @@ var FPRuhestand = (function () {
     simulieren: simulieren, sichereAusgaben: sichereAusgaben,
   };
 })();
+// Als Hintergrund-Rechner (Web Worker) geladen: Aufträge { nr, art, e } annehmen, { nr, wert } zurückgeben
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope)
+  self.onmessage = function (m) { self.postMessage({ nr: m.data.nr, wert: FPRuhestand.auftrag(m.data) }); };
 if (typeof module !== 'undefined' && module.exports) module.exports = FPRuhestand;

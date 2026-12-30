@@ -3267,10 +3267,14 @@ const Calculator = {
     return Calculator.getAusgabenAvg() || (personId === 'person_1' ? 4000 : 0);
   },
 
+  // Rechenauftrag im Hauptprogramm — nur wenn der Hintergrund-Rechner nicht startet (sonst rechnet er dieselbe Funktion)
+  ruhestandRechnen(auftrag) { return FPRuhestand.auftrag(auftrag); },
+
   // Eingabe für FPRuhestand aus dem Store. NUR hier wird übersetzt. Liefert { eingabe | null, fehlt, hinweise, ist };
   // eingabe ist null, solange Pflichtangaben fehlen (Texte in fehlt). Namen in den Texten sind nicht maskiert → UI: esc().
-  ruhestandInput(scenarioId) {
-    const R = FPRuhestand, st = Store.get(), W = Store.Retirement.value, ret = st.retirement, fehlt = [], hinweise = [];
+  // probe: { p1Stop, ausgaben } zum Ausprobieren, ohne den Plan zu ändern.
+  ruhestandInput(scenarioId, probe) {
+    const R = FPRuhestand, st = Store.get(), pr = probe || {}, W = k => k !== 'ausgaben' && pr[k] != null ? pr[k] : Store.Retirement.value(k), ret = st.retirement, fehlt = [], hinweise = [];
     const partner = !!(st.settings && st.settings.partnerEnabled) && !!ret.profiles.person_2;
     const ids = partner ? ['person_1', 'person_2'] : ['person_1'];
     const now = new Date(), start = R.monat(now.getFullYear(), now.getMonth() + 1);
@@ -3294,7 +3298,7 @@ const Calculator = {
     if (kinder.some(k => !k.geb)) hinweise.push('Geburtsmonat eines Kindes fehlt (Einstellungen).');
     const p1 = ret.profiles.person_1, kSet = st.settings.kinder || {};
     const studium = { kosten: p1.kinderKostenOverride ?? kSet.ausbildungKosten ?? 800, jahre: p1.kinderDauerOverride ?? kSet.ausbildungDauer ?? 4 };
-    const ausgaben = ids.reduce((s, id) => s + Calculator.ausgabenRuhestand(id), 0);
+    const ausgaben = pr.ausgaben != null ? pr.ausgaben : ids.reduce((s, id) => s + Calculator.ausgabenRuhestand(id), 0);
     const ist = { depot: r2(depot), tagesgeld: r2(tagesgeld), ausgaben, studium, kinder: kinder.map(k => k.geb) };
 
     ids.forEach((id, i) => {
@@ -3312,7 +3316,7 @@ const Calculator = {
       const n = 'p' + (i + 1), prof = ret.profiles[id], g = prof.gesetzlicheRente || {}, person = st.persons.find(p => p.id === id);
       const b = Calculator.birthInfo(person);
       const geburt = R.monat(b.year, b.month) - (parseInt(person.birthDate) === 1 ? 1 : 0);   // am Ersten geboren: Alter gilt am Vortag als erreicht
-      const beginn = W(n + 'Rente'), stop = W(n + 'Stop'), seit = W(n + 'Versichert');
+      const stop = W(n + 'Stop'), beginn = Math.max(W(n + 'Rente'), stop), seit = W(n + 'Versichert');
       const abAlter = a => geburt + Math.round(a * 12) + 1;
       const rente = {
         punkte: g.currentEntgeltpunkte || 0, stand: /^\d{1,2}\.\d{4}$/.test(g.dataDate || '') ? mon(g.dataDate.padStart(7, '0')) + 1 : start,

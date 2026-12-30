@@ -5857,7 +5857,7 @@ function rxInfo(){
   var r; try{ r=FP.Calculator.ruhestandInput(rpS.scenarioId); }catch(e){ el.innerHTML=''; return; }
   var i=r.ist, li=function(a){ return a.map(function(t){ return '<div>'+esc(t)+'</div>'; }).join(''); };
   var kinder=i.kinder.filter(Boolean);
-  el.innerHTML=(r.fehlt.length?'<div class="rx-b warn"><b>Fehlt noch</b>'+li(r.fehlt)+'</div>':'<div class="rx-b ok"><b>Angaben vollständig</b><div>Das Ergebnis kommt im nächsten Schritt dazu.</div></div>')+
+  el.innerHTML=(r.fehlt.length?'<div class="rx-b warn"><b>Fehlt noch</b>'+li(r.fehlt)+'</div>':'<div class="rx-b ok"><b>Angaben vollständig</b><div>Das Ergebnis steht im Reiter „Ruhestand“.</div></div>')+
     (r.hinweise.length?'<div class="rx-b warn"><b>Zu beachten</b>'+li(r.hinweise)+'</div>':'')+
     '<div class="rx-b"><b>Kommt schon aus der App</b><div>ETF und Aktien '+fpEur0(i.depot)+', Tagesgeld und Konten '+fpEur0(i.tagesgeld)+' (ohne Immobilie und abgewählte Anlagen)</div>'+
     '<div>Ausgaben im Ruhestand '+fpEur0(i.ausgaben)+' im Monat</div>'+
@@ -5890,7 +5890,7 @@ function rxSave(inp){
   try{ R.updatePlan(ch); }catch(e){ zurueck('Dieser Wert passt hier nicht'); return; }
   var neu=R.value(k);
   document.getElementById('rx').querySelectorAll('[data-k="'+k+'"]').forEach(function(f){ var t=f.getAttribute('data-t'); f.value=rxFmt(t?(neu?neu[t]:null):neu,f.getAttribute('data-art')); });
-  rxInfo();
+  rxInfo(); rhNeu();
 }
 
 /* ── Vertragsbetrag → heutige Kaufkraft, unter dem Eingabefeld ── */
@@ -5990,7 +5990,188 @@ function rpRenderKpi(r1,r2,store) {
 }
 
 /* ── Tabs ── */
-var rpActiveTab='verlauf';
+/* ── Reiter „Ruhestand“ (Schritt 3, 30.12.2026) ──
+   Regler probieren nur aus (rhS), der Plan bleibt unberührt. Gerechnet wird im Hintergrund (ruhestand.js als Web Worker),
+   Ergebnisse je Eingabe gemerkt: gleiche Eingabe rechnet nie zweimal. Neue Eingabe bricht eine überholte Rechnung ab. */
+var RH_ALTER=[55,58,60,63];
+var rhS={stop:null,ausgaben:null,jahr:null};
+var rhErg={}, rhAnz=0, rhWarte=[], rhLauf=null, rhW=null, rhNr=0, rhMs=null;
+function rhStarte(){
+  if(rhW===null){
+    try{
+      rhW=new Worker(document.querySelector('script[src^="ruhestand.js"]').getAttribute('src'));
+      rhW.onmessage=function(m){ if(rhLauf&&m.data.nr===rhLauf.nr) rhFertig(m.data.wert); };
+      rhW.onerror=function(ev){ if(ev&&ev.preventDefault) ev.preventDefault(); try{ rhW.terminate(); }catch(e){} rhW=false; if(rhLauf){ rhWarte.unshift(rhLauf); rhLauf=null; } rhStarte(); };
+    }catch(e){ rhW=false; }
+  }
+  if(rhLauf||!rhWarte.length) return;
+  rhLauf=rhWarte.shift(); rhLauf.nr=++rhNr; rhLauf.t=performance.now();
+  if(rhW) rhW.postMessage({nr:rhLauf.nr,art:rhLauf.art,e:rhLauf.e});
+  else { var l=rhLauf; setTimeout(function(){ if(rhLauf===l) rhFertig(FP.Calculator.ruhestandRechnen(l)); },30); }
+}
+function rhFertig(wert){
+  var l=rhLauf; rhLauf=null;
+  if(++rhAnz>120){ rhErg={}; rhAnz=1; }
+  rhErg[l.k]=wert; if(l.haupt) rhMs=(l.erster?0:rhMs||0)+performance.now()-l.t;
+  rhStarte(); rhZeige();
+}
+function rhK(art,e){ return art+JSON.stringify(e); }
+// Alle gewünschten Aufträge in Reihenfolge; was schon gerechnet ist, entfällt, was nicht mehr gebraucht wird, bricht ab
+function rhHole(liste){
+  var offen=liste.map(function(a){ a.k=rhK(a.art,a.e); return a; }).filter(function(a,i,l){ return rhErg[a.k]===undefined&&l.findIndex(function(b){ return b.k===a.k; })===i; });
+  if(rhLauf){
+    if(offen.some(function(a){ return a.k===rhLauf.k; })) offen=offen.filter(function(a){ return a.k!==rhLauf.k; });
+    else { if(rhW){ rhW.terminate(); rhW=null; } rhLauf=null; }
+  }
+  rhWarte=offen; rhStarte();
+}
+function rhAktiv(){ return rpActiveTab==='ruhestand'&&!!document.getElementById('rh'); }
+function rhAlterHeute(e){ return (e.start-e.personen[0].geburt)/12; }
+
+function rpRenderTabRuhestand(store,el){
+  if(!document.getElementById('rh')){
+    el.innerHTML='<div id="rh"><div class="rh-c rh-first" id="rh-regler"></div><div id="rh-erg"></div></div>';
+  }
+  rhNeu();
+}
+// Eingaben gelesen → Regler, Aufträge, Anzeige
+function rhNeu(){
+  if(!rhAktiv()) return;
+  var C=FP.Calculator, rg=document.getElementById('rh-regler'), out=document.getElementById('rh-erg');
+  var plan=C.ruhestandInput(rpS.scenarioId);
+  if(!plan.eingabe){
+    rhWarte=[];
+    rg.innerHTML='<h3>Fehlt noch</h3><div class="rh-h">'+plan.fehlt.map(function(t){ return '<div>'+esc(t)+'</div>'; }).join('')+'</div>'+
+      '<button class="st-btn" style="margin:12px 0 0" onclick="rhZurKarte()">Zum Ruhestandsplan</button>';
+    out.innerHTML=''; return;
+  }
+  var pStop=FP.Store.Retirement.value('p1Stop'), pAus=plan.eingabe.ausgaben;
+  if(rhS.stop===pStop) rhS.stop=null; if(rhS.ausgaben===pAus) rhS.ausgaben=null;
+  var stop=rhS.stop===null?pStop:rhS.stop, aus=rhS.ausgaben===null?pAus:rhS.ausgaben;
+  var ein=function(a){ return C.ruhestandInput(rpS.scenarioId,{p1Stop:a,ausgaben:aus}); };
+  var r=ein(stop), e=r.eingabe, heute=rhAlterHeute(plan.eingabe), n1=rpPersonName('person_1',FP.Store.get());
+  var alter=RH_ALTER.concat([stop]).filter(function(a,i,l){ return (a===stop||a>heute)&&l.indexOf(a)===i; }).sort(function(a,b){ return a-b; });
+  var vgl=alter.map(function(a){ return {alter:a,e:a===stop?e:ein(a).eingabe}; });
+  rhS.akt={e:e,hin:r.hinweise,stop:stop,aus:aus,vgl:vgl,n1:n1};
+  if(!rg.contains(document.activeElement)||!document.getElementById('rh-stop')){
+    var min=Math.min(pStop,Math.max(55,Math.ceil(heute))), max=Math.max(pStop,67), p2=e.personen[1];
+    var amin=Math.min(2000,Math.floor(pAus/500)*500), amax=Math.max(8000,Math.ceil(pAus/500)*500);
+    rg.innerHTML='<div class="rh-regler"><label><span class="rh-sl"><span>'+n1+' hört auf mit</span><b id="rh-stop-v"></b></span>'+
+        '<input type="range" class="rp-sl-range" id="rh-stop" min="'+min+'" max="'+max+'" step="'+(pStop%1?0.5:1)+'" value="'+stop+'" aria-label="Aufhören mit" oninput="rhSchieb()" onchange="rhLos()"></label>'+
+      '<label><span class="rh-sl"><span>Ausgaben im Monat</span><b id="rh-aus-v"></b></span>'+
+        '<input type="range" class="rp-sl-range" id="rh-aus" min="'+amin+'" max="'+amax+'" step="'+(pAus%50?1:50)+'" value="'+aus+'" aria-label="Ausgaben im Monat" oninput="rhSchieb()" onchange="rhLos()"></label></div>'+
+      '<div class="rh-h" id="rh-plan"></div><button class="st-btn" id="rh-zurueck" style="margin:10px 0 0" onclick="rhPlan()">Zurück zum Plan</button>';
+    rhS.p2=p2;
+  }
+  rhSchieb();
+  var g=function(p){ return rhZahl(p.rente.beginn); }, p1=e.personen[0], pp=e.personen[1];
+  document.getElementById('rh-plan').innerHTML=(pp?rpPersonName('person_2',FP.Store.get())+' hört mit '+rhZahl(pp.arbeitsende)+' auf. ':'')+
+    (pp&&g(pp)===g(p1)?'Gesetzliche Rente für beide ab '+g(p1)+'.':'Gesetzliche Rente ab '+g(p1)+(pp?' und '+g(pp):'')+'.')+'<br>Schieben probiert nur aus, dein Plan bleibt gleich.';
+  document.getElementById('rh-zurueck').hidden=rhS.stop===null&&rhS.ausgaben===null;
+  if(rhS.jahr===null||rhS.jahrStop!==stop){ rhS.jahr=null; rhS.jahrStop=stop; }
+  var l=[{art:'quote',e:e,haupt:true,erster:true},{art:'sicher',e:e,haupt:true}];
+  vgl.forEach(function(v){ l.push({art:'quote',e:v.e}); }); vgl.forEach(function(v){ l.push({art:'sicher',e:v.e}); });
+  rhHole(l); rhZeige();
+}
+function rhZahl(v){ return Number(v).toLocaleString('de-DE',{maximumFractionDigits:1}); }
+function rhSchieb(){
+  document.getElementById('rh-stop-v').textContent=rhZahl(document.getElementById('rh-stop').value);
+  document.getElementById('rh-aus-v').textContent=fpEur0(+document.getElementById('rh-aus').value);
+}
+function rhLos(){ rhS.stop=+document.getElementById('rh-stop').value; rhS.ausgaben=+document.getElementById('rh-aus').value; rhNeu(); }
+function rhPlan(){ rhS.stop=rhS.ausgaben=null; var a=document.activeElement; if(a&&a.blur) a.blur(); document.getElementById('rh-regler').innerHTML=''; rhNeu(); }
+function rhZurKarte(){
+  var lay=document.querySelector('#p-rente .rp-layout'); if(lay&&lay.classList.contains('rp-collapsed')) rpToggleSidebar();
+  rxOpen=true; rxRender(); setTimeout(function(){ document.getElementById('rx').scrollIntoView({behavior:'smooth',block:'start'}); },150);
+}
+function rhVon100(q){ return q>=0.995&&q<=1?'über 99':String(Math.round(q*100)); }
+function rhTon(q){ return q>=0.9?'gut':q>=0.75?'mittel':'schlecht'; }
+function rhTsd(v){ return fpEur0(Math.round(v/1000)).replace(' €',' Tsd. €'); }
+
+// Zeigt, was schon gerechnet ist; der Rest steht auf „…“
+function rhZeige(){
+  if(!rhAktiv()||!rhS.akt) return;
+  var a=rhS.akt, q=rhErg[rhK('quote',a.e)], s=rhErg[rhK('sicher',a.e)], out=document.getElementById('rh-erg'), geb=a.e.personen[0].geburt;
+  if(!document.getElementById('rh-kopf')){
+    out.innerHTML='<div class="rh-c" id="rh-kopf" aria-live="polite"></div><div class="rh-zwei"><div class="rh-c" id="rh-sicher"></div><div class="rh-c" id="rh-verm"></div></div>'+
+      '<div class="rh-c"><h3>Vermögen über die Jahre</h3><div class="rh-h">In heutiger Kaufkraft, nach Alter von '+a.n1+'</div><div class="fp-chart-box rh-box"><canvas id="rh-cv1"></canvas></div><div class="rh-lg"><span><i></i>Mittlerer Verlauf</span><span><i class="st"></i>Schlechter Verlauf</span></div><div class="rh-h">Schlechter Verlauf: Nur 10 von 100 Fällen sind noch schlechter.</div></div>'+
+      '<div class="rh-c"><h3>Wovon ihr lebt</h3><div class="rh-h">Euro im Monat, nach Alter von '+a.n1+'. Balken antippen für Einzelheiten.</div><div class="fp-chart-box rh-box"><canvas id="rh-cv2"></canvas></div><div id="rh-jahr"></div></div>'+
+      '<div class="rh-c"><h3>Wann aufhören?</h3><div class="rh-h" id="rh-vgl-h"></div><div id="rh-vgl"></div></div><div class="rh-c rh-warn" id="rh-hin"></div>';
+  }
+  var setz=function(id,h){ var x=document.getElementById(id); if(x._h!==h){ x._h=h; x.innerHTML=h; } };
+  var leer='';
+  if(q){
+    var n=Math.round((1-q.quote)*1000), al=function(m){ return Math.floor((m-geb-1)/12); };
+    leer=!n?'In keinem Fall war das Geld vorher aufgebraucht.':'Geht das Geld aus, dann frühestens mit '+al(q.leer[0])+(n>1?', in der Hälfte dieser Fälle erst ab '+al(q.leer[Math.floor(q.leer.length/2)]):'')+'.';
+  }
+  setz('rh-kopf','<div class="rh-k">Euer Geld reicht in</div><div class="rh-gross '+(q?rhTon(q.quote):'')+'">'+(q?rhVon100(q.quote):'…')+' <small>von 100 Fällen</small></div><div class="rh-h">'+(q?'Durchgespielt sind 1.000 mögliche Börsenverläufe. '+leer:'Wird gerechnet')+'</div>');
+  setz('rh-sicher','<div class="rh-k">Sicher ausgeben</div><div class="rh-v">'+(s===undefined?'…':fpEur0(s))+'</div><div class="rh-k">im Monat, reicht in 90 von 100 Fällen</div>');
+  var st=q?q.stop:null, mon=st!==null?new Date(Math.floor(st/12),st%12,1).toLocaleDateString('de-DE',{month:'long',year:'numeric'}):'';
+  setz('rh-verm','<div class="rh-k">Vermögen beim Aufhören</div><div class="rh-v">'+(q?rhTsd(q.beiStop):'…')+'</div><div class="rh-k">'+(q?mon+', mittlerer Verlauf':'')+'</div>');
+  setz('rh-vgl-h','Bei Ausgaben von '+fpEur0(a.aus)+' im Monat');
+  setz('rh-vgl','<table class="rh-t"><thead><tr><th>Mit</th><th>Reicht in … von 100</th><th>Sicher im Monat</th><th>Vermögen dann</th></tr></thead><tbody>'+a.vgl.map(function(v){
+    var x=rhErg[rhK('quote',v.e)], y=rhErg[rhK('sicher',v.e)];
+    return '<tr'+(v.alter===a.stop?' class="an"':'')+'><td>'+rhZahl(v.alter)+'</td><td class="'+(x?rhTon(x.quote):'')+'">'+(x?rhVon100(x.quote):'…')+'</td><td>'+(y===undefined?'…':fpEur0(y))+'</td><td>'+(x?rhTsd(x.beiStop):'…')+'</td></tr>';
+  }).join('')+'</tbody></table>');
+  setz('rh-hin','<h3>Zu beachten</h3><div class="rh-h">'+a.hin.map(function(t){ return '<div>'+esc(t)+'</div>'; }).join('')+'<div>Modellrechnung mit den Renditen des gewählten Szenarios, keine Zusage.</div>'+
+    (q&&s!==undefined&&rhMs?'<div>Gerechnet in '+(rhMs/1000).toLocaleString('de-DE',{maximumFractionDigits:1,minimumFractionDigits:1})+' Sekunden auf diesem Gerät.</div>':'')+'</div>');
+  out.classList.toggle('rh-warte',!q);
+  if(q&&rhS.gezeigt!==rhK('quote',a.e)+fpTokRgba('--tx')+innerWidth||q&&!document.getElementById('rh-cv1')._fpChart) { rhS.gezeigt=rhK('quote',a.e)+fpTokRgba('--tx')+innerWidth; rhMalen(q,a,geb); }
+}
+// Volle Jahre nach dem Aufhören, bis zum 95. Geburtstag
+function rhJahre(q,geb){ var ab=Math.ceil(q.stop/12), gj=Math.floor(geb/12); return q.zeilen.filter(function(z){ return z.jahr>=ab&&z.jahr-gj<=95; }); }
+function rhQuellen(z){
+  var ueber=Math.max(0,z.saldo+z.entnahme-z.erbe);
+  return {rente1:z.grv/12,rente2:z.grvPartner/12,vertraege:z.vertraege/12,lohn:z.lohnPartner/12,job:z.nebenjob/12,vermoegen:(z.entnahme+z.kapSteuer)/12,
+    leben:(z.ausgaben-z.studium)/12,studium:z.studium/12,auto:z.auto/12,kv:z.kv/12,steuer:(z.steuer+z.kapSteuer)/12,uebrig:ueber/12};
+}
+function rhMalen(q,a,geb){
+  var gj=Math.floor(geb/12), jahre=rhJahre(q,geb);
+  if(!jahre.length) return;
+  if(rhS.jahr===null||!jahre.some(function(z){ return z.jahr===rhS.jahr; })) rhS.jahr=jahre[0].jahr;
+  rhJahrZeigen(jahre,gj);
+  fpChartLib(function(){
+    var c1=document.getElementById('rh-cv1'), c2=document.getElementById('rh-cv2'); if(!c1||!c2) return;
+    var blau=fpTokRgba('--blue'), band=q.band.filter(function(b){ return b.jahr-gj<=95; }), pt=function(k){ return band.map(function(b){ return {x:b.jahr-gj,y:b[k]}; }); };
+    var cfg=fpChartBase(); cfg.scales.x.type='linear'; cfg.scales.x.min=band[0].jahr-gj; cfg.scales.x.max=band[band.length-1].jahr-gj; cfg.scales.x.ticks.stepSize=10; cfg.scales.x.ticks.maxTicksLimit=8;
+    cfg.plugins.legend.display=false;   // eigene Legende: Chart.js zeigt dort keine gestrichelte Linie
+    cfg.plugins.tooltip.callbacks={title:function(t){ return 'Mit '+t[0].parsed.x+' ('+(t[0].parsed.x+gj)+')'; },label:function(t){ return ' '+t.dataset.label+': '+rhTsd(t.parsed.y); }};
+    fpChart(c1,{type:'line',data:{datasets:[
+      {label:'Mittlerer Verlauf',data:pt('mittel'),borderColor:blau,backgroundColor:fpTokRgba('--blue',.13),pointBackgroundColor:blau,borderWidth:2.5,pointRadius:0,fill:'+1',tension:.2},
+      {label:'Schlechter Verlauf',data:pt('schlecht'),borderColor:blau,backgroundColor:fpTokRgba('--blue',.13),pointBackgroundColor:blau,borderWidth:1.5,borderDash:[4,3],pointRadius:0,fill:false,tension:.2}]},
+      options:cfg,plugins:[fpMarkers({lines:[{x:q.stop/12-gj,color:fpTokRgba('--tx2'),label:'Aufhören'}]})]});
+    var R=jahre.map(rhQuellen), gr=function(x){ return fpTokRgba('--green',x); }, o=fpChartBase(), ds=[
+      ['Gesetzliche Rente',function(r){ return r.rente1+r.rente2; },gr(1)],['Betriebsrente, Verträge',function(r){ return r.vertraege; },gr(.6)],
+      ['Lohn',function(r){ return r.lohn+r.job; },gr(.3)],['Aus dem Vermögen',function(r){ return r.vermoegen; },blau]];
+    o.scales.x.stacked=o.scales.y.stacked=true; o.scales.x.ticks.autoSkip=false;
+    o.scales.x.ticks.callback=function(v,i){ var al=jahre[i].jahr-gj; return al%10===0?al:''; };
+    o.scales.y.ticks.callback=function(v){ return v.toLocaleString('de-DE'); };
+    o.plugins.tooltip.enabled=false; o.onClick=function(ev,el,ch){ var t=ch.getElementsAtEventForMode(ev,'index',{intersect:false},true); if(t.length) rhJahrWahl(jahre[t[0].index].jahr); };
+    var wahl={id:'rhWahl',beforeDatasetsDraw:function(c){ var i=jahre.findIndex(function(z){ return z.jahr===rhS.jahr; }); if(i<0) return;
+      var x=c.scales.x, b=(c.chartArea.right-c.chartArea.left)/jahre.length, k=c.ctx; k.save(); k.fillStyle=fpTokRgba('--blue',.18); k.fillRect(x.getPixelForValue(i)-b/2,c.chartArea.top,b,c.chartArea.bottom-c.chartArea.top); k.restore(); }};
+    fpChart(c2,{type:'bar',data:{labels:jahre.map(function(z){ return z.jahr-gj; }),datasets:ds.map(function(d){ return {label:d[0],data:R.map(d[1]),backgroundColor:d[2],categoryPercentage:1,barPercentage:.8}; })},options:o,plugins:[wahl]});
+  });
+}
+function rhJahrWahl(j){
+  var a=rhS.akt, q=a&&rhErg[rhK('quote',a.e)]; if(!q) return;
+  var geb=a.e.personen[0].geburt, l=rhJahre(q,geb); if(!l.some(function(z){ return z.jahr===j; })) return;
+  rhS.jahr=j; rhJahrZeigen(l,Math.floor(geb/12)); var c=document.getElementById('rh-cv2')._fpChart; if(c) c.draw();
+}
+function rhJahrZeigen(l,gj){
+  var z=l.find(function(x){ return x.jahr===rhS.jahr; }), r=rhQuellen(z), st=FP.Store.get(), n1=rpPersonName('person_1',st), n2=rpPersonName('person_2',st), r10=function(v){ return Math.round(v/10)*10; };
+  var rein=[['g1','Gesetzliche Rente '+n1,r.rente1],['g1','Gesetzliche Rente '+n2,r.rente2],['g2','Betriebsrente und Verträge',r.vertraege],['g3','Lohn '+n2,r.lohn],['g3','Nebenjob '+n1,r.job],['bl','Aus dem Vermögen',r.vermoegen]];
+  var raus=[['','Leben',r.leben],['','Studium',r.studium],['','Auto',r.auto],['','Krankenkasse',r.kv],['','Steuer',r.steuer],['','Bleibt übrig',r.uebrig]];
+  [rein,raus].forEach(function(a){ a.forEach(function(x){ x[2]=r10(x[2]); }); });
+  var su=function(a){ return a.reduce(function(s,x){ return s+x[2]; },0); }, d=su(raus)-su(rein);
+  if(d>0||rein[5][2]+d>=0&&rein[5][2]>0) rein[5][2]+=d; else raus[5][2]=Math.max(0,raus[5][2]-d);       // Rundung ausgleichen, damit beide Seiten aufgehen
+  var zeile=function(x){ return x[2]>0?'<div class="rh-r">'+(x[0]?'<i class="rh-d '+x[0]+'"></i>':'')+'<span>'+x[1]+'</span><b>'+fpEur0(x[2])+'</b></div>':''; };
+  var i=l.indexOf(z), kn=function(dir,zu,name){ return '<button class="av-arr" aria-label="'+name+'"'+(zu?' onclick="rhJahrWahl('+zu.jahr+')"':' disabled')+'>'+dir+'</button>'; };
+  document.getElementById('rh-jahr').innerHTML='<div class="rh-j">'+kn('‹',l[i-1],'Jahr zurück')+'<span>'+z.jahr+', '+n1+' wird '+(z.jahr-gj)+'</span>'+kn('›',l[i+1],'Jahr vor')+'</div>'+
+    '<div class="rh-s">Geld rein im Monat</div>'+rein.map(zeile).join('')+'<div class="rh-s">Geld raus im Monat</div>'+raus.map(zeile).join('')+
+    '<div class="rh-r rh-sum"><span>Zusammen</span><b>'+fpEur0(su(raus))+'</b></div>'+(r.auto?'<div class="rh-h">Der Autokauf ist auf 12 Monate verteilt.</div>':'');
+}
+
+var rpActiveTab=NN_ON?'ruhestand':'verlauf';
 function rpRenderTabs(r1,r2,store) {
   var store=store||FP.Store.get();
   var partnerOn=store.settings.partnerEnabled;
@@ -5999,11 +6180,15 @@ function rpRenderTabs(r1,r2,store) {
   if(!tabBar||!tabContent)return;
   var tabs=[{id:'verlauf',lbl:ic('chart')+' Verlauf'},{id:'stichtag',lbl:ic('calendar')+' Stichtag'},{id:'rente',lbl:ic('landmark')+' Rente'}];
   if(partnerOn) tabs.push({id:'haushalt',lbl:ic('users')+' Haushalt'});
+  if(NN_ON) tabs.unshift({id:'ruhestand',lbl:ic('target')+' Ruhestand'});
+  else if(rpActiveTab==='ruhestand') rpActiveTab='verlauf';
+  document.querySelector('#p-rente .rp-main').classList.toggle('rh-an',rpActiveTab==='ruhestand');   // alte Kacheln rechnen anders → dort ausgeblendet
   if(!partnerOn && rpActiveTab==='haushalt') rpActiveTab='verlauf';
   tabBar.innerHTML=tabs.map(function(t){
     return '<button class="rp-tab'+(t.id===rpActiveTab?' act':'')+'" onclick="rpSelectTab(\''+t.id+'\')" >'+t.lbl+'</button>';
   }).join('');
-  if(rpActiveTab==='verlauf')       rpRenderTabVerlauf(r1,r2,store,tabContent);
+  if(rpActiveTab==='ruhestand')     rpRenderTabRuhestand(store,tabContent);
+  else if(rpActiveTab==='verlauf')  rpRenderTabVerlauf(r1,r2,store,tabContent);
   else if(rpActiveTab==='stichtag') rpRenderTabStichtag(r1,r2,store,tabContent);
   else if(rpActiveTab==='rente')    rpRenderTabRente(r1,r2,store,tabContent);
   else if(rpActiveTab==='haushalt') rpRenderTabHaushalt(r1,r2,store,tabContent);
