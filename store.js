@@ -585,12 +585,30 @@ function mergeDeadline(target, other) {
 // Retirement.updatePlan().
 //   kind1Geb…kind3Geb    'MM.JJJJ'  Geburtsmonat (ersetzt settings.kinder.kindNAlter, das nicht mitwächst)
 //   depotAus:<Anlage-id> true       Anlage zählt nicht für die Rente (z. B. Kinderdepot)
+//   p1Stop, p2Stop / p1Rente, p2Rente   Alter: Arbeitsende / Beginn der gesetzlichen Rente (unabhängig vom alten Regler)
+//   p1Versichert, p2Versichert 'MM.JJJJ' · sparenJahr € · sparenTagesgeld % · umschichtung € · p2Netto €/Monat · krise %
+//   auto {betrag,alle,ab,bis} · erbe {betrag,jahr} · job {netto,bis}   je EIN Feld, damit nie ein halbes Auto entsteht
 function planValid(key, v) {
   if (/^kind[1-3]Geb$/.test(key)) {
     const m = /^(0[1-9]|1[0-2])\.(\d{4})$/.exec(String(v || ''));
     return !!m && +m[2] >= 1950 && +m[2] <= new Date().getFullYear();
   }
   if (/^depotAus:.+/.test(key)) return v === true;
+  const zahl = (x, von, bis) => typeof x === 'number' && isFinite(x) && x >= von && x <= bis;
+  const jahr = x => zahl(x, 2020, 2120) && Number.isInteger(x);
+  const nur = felder => !!v && typeof v === 'object' && Object.keys(v).join() === felder;   // feste Reihenfolge: Vergleich über JSON-Text
+  switch (key) {
+    case 'p1Stop': case 'p2Stop':             return zahl(v, 40, 75) && v * 2 === Math.round(v * 2);
+    case 'p1Rente': case 'p2Rente':           return zahl(v, 63, 72) && v * 2 === Math.round(v * 2);
+    case 'p1Versichert': case 'p2Versichert': { const m = /^(0[1-9]|1[0-2])\.(\d{4})$/.exec(String(v || '')); return !!m && +m[2] >= 1950 && +m[2] <= new Date().getFullYear(); }
+    case 'sparenJahr': case 'umschichtung':   return zahl(v, 0, 1e7);
+    case 'sparenTagesgeld':                   return zahl(v, 0, 100);
+    case 'p2Netto':                           return zahl(v, 0, 1e5);
+    case 'krise':                             return zahl(v, 0, 50);
+    case 'auto': return nur('betrag,alle,ab,bis') && zahl(v.betrag, 1, 1e6) && zahl(v.alle, 1, 40) && Number.isInteger(v.alle) && jahr(v.ab) && jahr(v.bis) && v.bis >= v.ab;
+    case 'erbe': return nur('betrag,jahr') && zahl(v.betrag, 1, 1e8) && jahr(v.jahr);
+    case 'job':  return nur('netto,bis') && zahl(v.netto, 1, 1e5) && zahl(v.bis, 40, 75);
+  }
   return false;
 }
 function _planTs(p, key) { return (p && p.at && Date.parse(p.at[key])) || 0; }
@@ -2363,14 +2381,15 @@ const Store = (() => {
     value(key) {
       const p = _state.retirement && _state.retirement.plan;
       const v = p && p.werte ? p.werte[key] : null;
-      return planValid(key, v) ? v : null;
+      if (!planValid(key, v)) return null;
+      return typeof v === 'object' ? Object.assign({}, v) : v;   // Kopie: Aufrufer ändern den Stand nie nebenbei
     },
     // changes: { feld: wert | null }. Nur echte Änderungen bekommen eine neue Zeit, ungültige Werte werden abgelehnt.
     // Liefert true, wenn etwas geändert wurde.
     updatePlan(changes) {
       const neu = Object.keys(changes || {}).filter(k => {
         if (changes[k] !== null && !planValid(k, changes[k])) throw new Error('Ungültiger Wert für ' + k);
-        return changes[k] !== Retirement.value(k);
+        return JSON.stringify(changes[k]) !== JSON.stringify(Retirement.value(k));
       });
       if (!neu.length) return false;
       const ret = _state.retirement;
@@ -3214,6 +3233,128 @@ const Calculator = {
     return { year: (y >= 1900 && y <= new Date().getFullYear()) ? y : 1988, month: (m >= 1 && m <= 12) ? m : 6, valid };
   },
 
+  // Neue Entgeltpunkte je Jahr — eine Regel für calcRente und ruhestandInput
+  epProJahr(personId) {
+    const store = Store.get(), profile = store.retirement.profiles[personId];
+    const rente = profile.gesetzlicheRente, baseAssumptions = store.retirement.assumptions;
+    const epMode = profile.epPerYearMode || 'auto';
+    let epPerYear = rente?.estimatedNewPointsPerYear ?? 1.8;
+    if (epMode === 'auto') {
+      const a2 = baseAssumptions || {};
+      const durchschnitt = a2.durchschnittsentgelt || 51944;
+      const bbg = a2.bbgRvJahr || 101400;
+      const salData = (store.salary && store.salary[personId]) || {};
+      const salKeys = Object.keys(salData).sort((a,b)=>{
+        const [ma,ya]=[parseInt(a.split('.')[0]),parseInt(a.split('.')[1])];
+        const [mb,yb]=[parseInt(b.split('.')[0]),parseInt(b.split('.')[1])];
+        return (ya*100+ma)-(yb*100+mb);
+      });
+      const last12 = salKeys.slice(-12);
+      const totalGross = last12.reduce((s,k)=>s+(salData[k].grossSalary||0),0);
+      if (totalGross > 0) {
+        const annualGross = totalGross * (12 / last12.length);
+        epPerYear = Math.round(Math.min(annualGross, bbg) / durchschnitt * 100) / 100;
+      }
+    }
+    return epPerYear;
+  },
+
+  // Ausgaben im Monat im Ruhestand: Override > eingestellter Wert > Durchschnitt letzte 12 Monate > 4.000 € (nur person_1)
+  ausgabenRuhestand(personId) {
+    const p = Store.get().retirement.profiles[personId] || {};
+    if (p.ausgabenOverride != null) return p.ausgabenOverride;
+    if (p.monthlyExpenseInRetirement != null) return p.monthlyExpenseInRetirement;
+    return Calculator.getAusgabenAvg() || (personId === 'person_1' ? 4000 : 0);
+  },
+
+  // Eingabe für FPRuhestand aus dem Store. NUR hier wird übersetzt. Liefert { eingabe | null, fehlt, hinweise, ist };
+  // eingabe ist null, solange Pflichtangaben fehlen (Texte in fehlt). Namen in den Texten sind nicht maskiert → UI: esc().
+  ruhestandInput(scenarioId) {
+    const R = FPRuhestand, st = Store.get(), W = Store.Retirement.value, ret = st.retirement, fehlt = [], hinweise = [];
+    const partner = !!(st.settings && st.settings.partnerEnabled) && !!ret.profiles.person_2;
+    const ids = partner ? ['person_1', 'person_2'] : ['person_1'];
+    const now = new Date(), start = R.monat(now.getFullYear(), now.getMonth() + 1);
+    const mon = t => R.monat(+t.slice(3), +t.slice(0, 2));                       // 'MM.JJJJ' → Monat
+    const name = id => (st.persons.find(p => p.id === id) || {}).name || (id === 'person_1' ? 'Person 1' : 'Partner');
+    const zahl = (k, ersatz) => { const v = W(k); return v === null ? ersatz : v; };
+
+    // Vermögen: Aktienartiges = Depot, alles andere = Tagesgeld
+    const depotTypen = ['etf', 'aktie', 'fonds', 'espp', 'rsu'];
+    const items = Calculator.vorsorgeItems();
+    let depot = 0, tagesgeld = 0, einstand = 0, ich = 0;
+    items.forEach(i => {
+      ich += i.ownerId === 'joint' ? i.value / 2 : (i.ownerId || 'person_1') === 'person_1' ? i.value : 0;
+      if (!depotTypen.includes(i.type)) { tagesgeld += i.value; return; }
+      depot += i.value;
+      const kauf = (st.assets.find(a => a.id === i.id) || {}).costBasis;
+      if (kauf > 0) einstand += kauf;
+      else if (i.value > 0) hinweise.push('Kaufpreis fehlt bei „' + i.name + '“: Der ganze Wert zählt als Gewinn, die Steuer ist eher zu hoch.');
+    });
+    const kinder = Calculator.kinder();
+    if (kinder.some(k => !k.geb)) hinweise.push('Geburtsmonat eines Kindes fehlt (Einstellungen).');
+    const p1 = ret.profiles.person_1, kSet = st.settings.kinder || {};
+    const studium = { kosten: p1.kinderKostenOverride ?? kSet.ausbildungKosten ?? 800, jahre: p1.kinderDauerOverride ?? kSet.ausbildungDauer ?? 4 };
+    const ausgaben = ids.reduce((s, id) => s + Calculator.ausgabenRuhestand(id), 0);
+    const ist = { depot: r2(depot), tagesgeld: r2(tagesgeld), ausgaben, studium, kinder: kinder.map(k => k.geb) };
+
+    ids.forEach((id, i) => {
+      const n = 'p' + (i + 1);
+      if (!Calculator.birthInfo(st.persons.find(p => p.id === id)).valid) fehlt.push('Geburtsdatum ' + name(id));
+      if (W(n + 'Stop') === null)  fehlt.push('Aufhören mit (' + name(id) + ')');
+      if (W(n + 'Rente') === null) fehlt.push('Gesetzliche Rente ab (' + name(id) + ')');
+    });
+    if (W('sparenJahr') === null) fehlt.push('Sparen im Jahr');
+    if (partner && W('p2Netto') === null) fehlt.push('Nettolohn ' + name('person_2'));
+    if (fehlt.length) return { eingabe: null, fehlt, hinweise, ist };
+
+    const kindGeb = kinder.filter(k => k.geb).map(k => mon(k.geb));
+    const personen = ids.map((id, i) => {
+      const n = 'p' + (i + 1), prof = ret.profiles[id], g = prof.gesetzlicheRente || {}, person = st.persons.find(p => p.id === id);
+      const b = Calculator.birthInfo(person);
+      const geburt = R.monat(b.year, b.month) - (parseInt(person.birthDate) === 1 ? 1 : 0);   // am Ersten geboren: Alter gilt am Vortag als erreicht
+      const beginn = W(n + 'Rente'), stop = W(n + 'Stop'), seit = W(n + 'Versichert');
+      const abAlter = a => geburt + Math.round(a * 12) + 1;
+      const rente = {
+        punkte: g.currentEntgeltpunkte || 0, stand: /^\d{1,2}\.\d{4}$/.test(g.dataDate || '') ? mon(g.dataDate.padStart(7, '0')) + 1 : start,
+        punkteJahr: Calculator.epProJahr(id), rentenwert: g.rentenwertWest || 0, beginn, regelalter: prof.regularRetirementAge || 67,
+        versichertSeit: seit ? mon(seit) : null,
+        // Kinderzeiten bis zum 10. Geburtstag zählen für die 35 Jahre bei einem Elternteil (§ 57 SGB VI) — Annahme: Person 2
+        kinderzeitBis: i === 1 && kindGeb.length ? Math.max(...kindGeb) + 120 : 0,
+      };
+      // 45 Jahre: ab 65 ohne Abschlag (§ 38 SGB VI)
+      rente.abschlagsfrei = beginn >= 65 && !!seit && Math.min(abAlter(stop), abAlter(beginn)) - mon(seit) >= 45 * 12;
+      if (!seit && beginn < rente.regelalter) hinweise.push('„Versichert seit“ fehlt bei ' + name(id) + ': Ob die 35 Jahre für die frühe Rente reichen, ist nicht geprüft.');
+      const vertraege = [], d = prof.direktzusage || {}, ru = prof.ruerupRente || {};
+      if (d.monthlyAmountAtStart > 0) vertraege.push({ art: 'pension', betrag: d.monthlyAmountAtStart, ab: abAlter(d.startAge || beginn), dynamik: (d.dynamicPct || 0) / 100 });
+      if (ru.monthlyAmountAtStart > 0) vertraege.push({ art: 'ruerup', betrag: ru.monthlyAmountAtStart, ab: abAlter(ru.linkedAge !== false ? beginn : (ru.startAge || 67)) });
+      (prof.weitereRentenversicherungen || []).forEach(w => {
+        if ((w.modus || 'monatlich') !== 'monatlich') { hinweise.push('Einmalzahlung „' + w.name + '“ zählt noch nicht mit.'); return; }
+        const alter = w.linkedRetAge !== false ? beginn : (w.startAge || 67);
+        if (w.monthlyAmountAtStart > 0) vertraege.push({ art: w.type === 'bav' ? 'bav' : 'privat', betrag: w.monthlyAmountAtStart, ab: abAlter(alter), alterBeginn: alter });
+      });
+      if (prof.erbimmobilie && prof.erbimmobilie.enabled) hinweise.push('Die Erbimmobilie zählt hier nicht mit, dafür gibt es das Feld „Erbe“.');
+      const netto = i === 1 ? W('p2Netto') : 0;
+      return { geburt, arbeitsende: stop, netto, zvE: R.zvEAusNetto(netto), rente, vertraege };
+    });
+
+    const sz = ret.scenarios.find(s => s.id === scenarioId) || ret.scenarios.find(s => s.isPinned) || {};
+    const infl = ((sz.overrides || {}).inflationRate ?? ret.assumptions.inflationRate ?? 2.3) / 100;
+    const real = pct => (1 + pct / 100) / (1 + infl) - 1, cr = Object.assign({ etf: 7, tagesgeld: 2 }, sz.classReturns || {});
+    const um = Math.min(zahl('umschichtung', 0), tagesgeld), job = W('job'), gesamt = depot + tagesgeld;
+    const eingabe = {
+      start, personen, splitting: partner && st.settings.steuerlicheVeranlagung === 'gemeinsam', kinder: kindGeb, studium, ausgaben,
+      sparen: { jahr: W('sparenJahr'), anteilTagesgeld: zahl('sparenTagesgeld', 0) / 100 },
+      vermoegen: { tagesgeld: tagesgeld - um, depot: depot + um, einstand: einstand + um }, anteilIch: gesamt > 0 ? ich / gesamt : 1,
+      auto: W('auto'), erbe: W('erbe'), nebenjob: job ? Object.assign({ bis: job.bis, netto: job.netto }, R.jobAusNetto(job.netto)) : null,
+      krise: zahl('krise', 0) / 100, zusatzbeitrag: ret.assumptions.kvZusatzbeitrag ?? 2.9,
+      annahmen: { aktienReal: real(cr.etf), aktienVol: 0.17, cashReal: real(cr.tagesgeld), inflation: infl },
+    };
+    R.vorbereiten(eingabe).personen.forEach((p, i) => {
+      if (p.beginnAlter > personen[i].rente.beginn) hinweise.push(name(ids[i]) + ' kommt nicht auf 35 Versicherungsjahre: Die gesetzliche Rente beginnt erst mit ' + p.beginnAlter + '.');
+    });
+    return { eingabe, fehlt, hinweise, ist };
+  },
+
   calcRente(personId, scenarioId) {
     const store    = Store.get();
     const profile  = store.retirement.profiles[personId];
@@ -3252,26 +3393,7 @@ const Calculator = {
     if (!isFinite(rente?.currentEntgeltpunkte)) warnings.push('Entgeltpunkte fehlen oder sind keine Zahl');
     if (!(rente?.rentenwertWest > 0)) warnings.push('Rentenwert fehlt oder ist 0');
 
-    // EP/Jahr: Auto aus Gehaltsdaten oder manueller Override
-    const epMode = profile.epPerYearMode || 'auto';
-    let epPerYear = rente.estimatedNewPointsPerYear || 1.8;
-    if (epMode === 'auto') {
-      const a2 = baseAssumptions || {};
-      const durchschnitt = a2.durchschnittsentgelt || 51944;
-      const bbg = a2.bbgRvJahr || 101400;
-      const salData = (store.salary && store.salary[personId]) || {};
-      const salKeys = Object.keys(salData).sort((a,b)=>{
-        const [ma,ya]=[parseInt(a.split('.')[0]),parseInt(a.split('.')[1])];
-        const [mb,yb]=[parseInt(b.split('.')[0]),parseInt(b.split('.')[1])];
-        return (ya*100+ma)-(yb*100+mb);
-      });
-      const last12 = salKeys.slice(-12);
-      const totalGross = last12.reduce((s,k)=>s+(salData[k].grossSalary||0),0);
-      if (totalGross > 0) {
-        const annualGross = totalGross * (12 / last12.length);
-        epPerYear = Math.round(Math.min(annualGross, bbg) / durchschnitt * 100) / 100;
-      }
-    }
+    const epPerYear = Calculator.epProJahr(personId);
 
     // Hochrechnung ab dataDate (nicht ab heute) — vermeidet Doppelzählung bereits akkumulierter Punkte
     let yearsForPoints = yearsToRetire;
@@ -3508,13 +3630,7 @@ const Calculator = {
       deferredSources.push({ name:rv.name, startAge:rv.startAge, netto:rv.netto }));
 
     // Ausgaben: manueller Override > Auto-Durchschnitt letzte 12 Monate > Profil-Default (nur person_1 fällt auf 4000 zurück)
-    let ausgaben = p.monthlyExpenseInRetirement != null ? p.monthlyExpenseInRetirement : (personId === 'person_1' ? 4000 : 0);
-    if (profile.ausgabenOverride != null) {
-      ausgaben = profile.ausgabenOverride;
-    } else if (p.monthlyExpenseInRetirement == null) {
-      const avg = Calculator.getAusgabenAvg();
-      if (avg > 0) ausgaben = avg;
-    }
+    const ausgaben = Calculator.ausgabenRuhestand(personId);
 
     // Erbimmobilie Miete: nach Rente als monatliches Einkommen
     const erbMieteMonatlich = (erb.enabled && erb.modus === 'miete') ? (erb.miete || 0) : 0;

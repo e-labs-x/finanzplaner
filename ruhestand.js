@@ -68,6 +68,9 @@ var FPRuhestand = (function () {
     sonderausgabenPauschale: 36,      // § 10c EStG (€/Jahr, pro Person)
     rvMindestbeitrag:        112.16,  // freiwillige Rentenversicherung (€/Monat, geprüft 01.11.2026)
     rvMindestPunkteJahr:     0.139,   // 12 × 603 € / 51.944 € Durchschnittsentgelt
+    minijobGrenze:           603,     // Geringfügigkeitsgrenze § 8 SGB IV (€/Monat)
+    durchschnittsentgelt:    51944,   // vorläufig 2026, Anlage 1 SGB VI (€/Jahr)
+    werbungskostenArbeit:    1230,    // § 9a EStG (€/Jahr)
   };
 
   // PV-Beitragssatz nach Kinderzahl (§ 55 SGB XI) als Dezimalbruch.
@@ -84,6 +87,16 @@ var FPRuhestand = (function () {
   function versorgungsfreibetrag(jahr) {
     var n = Math.min(32, Math.max(0, 2058 - jahr));
     return { satz: 0.004 * n, max: 30 * n, zuschlag: 9 * n };
+  }
+
+  // Grobe Schätzungen aus dem Nettolohn (kleine bis mittlere Löhne): Brutto = Netto × 1,32, davon 18 % Vorsorgeaufwendungen
+  function bruttoAusNetto(netto) { return netto <= SV_SAETZE.minijobGrenze ? netto : netto * 1.32; }
+  function zvEAusNetto(netto) {
+    return netto <= SV_SAETZE.minijobGrenze ? 0 : Math.max(0, bruttoAusNetto(netto) * 12 * 0.82 - SV_SAETZE.werbungskostenArbeit);
+  }
+  // Nebenjob: über der Minijob-Grenze krankenversichert, Rentenpunkte aus dem Brutto
+  function jobAusNetto(netto) {
+    return { kvPflicht: netto > SV_SAETZE.minijobGrenze, punkteJahr: bruttoAusNetto(netto) * 12 / SV_SAETZE.durchschnittsentgelt };
   }
 
   // Annahmen für laufende Kapitalerträge, die die Krankenkasse bei freiwillig Versicherten mitzählt
@@ -124,7 +137,7 @@ var FPRuhestand = (function () {
     var juengster = partner ? Math.max(ich.geburt, partner.geburt) : ich.geburt;
     var kinder = e.kinder || [];
     var v = {
-      e: e, ich: ich, partner: partner, stop: ich.ende,
+      e: e, ich: ich, partner: partner, personen: partner ? [ich, partner] : [ich], stop: ich.ende,
       schluss: monat(jahrVon(juengster) + 96, 1),                    // bis Ende des Jahres, in dem der Jüngere 95 wird
       zusatz: (e.zusatzbeitrag != null ? e.zusatzbeitrag : 2.9) / 100,
       kinder: kinder,
@@ -383,7 +396,7 @@ var FPRuhestand = (function () {
 
   return {
     einkommensteuer: einkommensteuer, besteuerungsanteil: besteuerungsanteil, ertragsanteil: ertragsanteil,
-    versorgungsfreibetrag: versorgungsfreibetrag, SV_SAETZE: SV_SAETZE, pvSatzNachKindern: pvSatzNachKindern,
+    versorgungsfreibetrag: versorgungsfreibetrag, zvEAusNetto: zvEAusNetto, jobAusNetto: jobAusNetto, SV_SAETZE: SV_SAETZE, pvSatzNachKindern: pvSatzNachKindern,
     monat: monat, studienbeginn: studienbeginn, vorbereiten: vorbereiten,
     verlauf: function (e) { return verlauf(vorbereiten(e), null); },
     simulieren: simulieren, sichereAusgaben: sichereAusgaben,

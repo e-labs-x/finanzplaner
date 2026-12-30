@@ -1249,6 +1249,28 @@ button { cursor: pointer; border: none; background: none; }
 .rp-tgl.on{background:var(--blue)}
 .rp-tgl::after{content:'';position:absolute;width:18px;height:18px;border-radius:50%;background:var(--on-accent);top:3px;left:3px;transition:transform .2s;box-shadow: var(--sh-toggle)}
 .rp-tgl.on::after{transform:translateX(18px)}
+/* Karte Ruhestandsplan */
+.rx-g{font-size:14px;font-weight:600;color:var(--tx);margin:16px 0 8px;padding-top:12px;border-top:1px solid var(--brd)}
+.rx-h{font-size:12px;color:var(--tx3);line-height:1.4;margin:6px 0 8px}
+.rx-s{font-size:12px;font-weight:600;color:var(--tx3);margin:12px 0 6px}
+#rx .rp-ni{font-size:16px;min-width:0}
+.rx-r{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.rx-l{font-size:14px;color:var(--tx2);min-width:0}
+.rx-i{display:flex;align-items:center;gap:6px;flex:0 0 164px}
+.rx-i .rp-ni{flex:1;text-align:right}
+.rx-u{font-size:12px;color:var(--tx3);width:46px;flex:none}
+.rx-t{display:grid;grid-template-columns:minmax(0,1fr) 88px 88px;gap:8px;align-items:center;font-size:14px;color:var(--tx2)}
+.rx-t.solo{grid-template-columns:minmax(0,1fr) 88px}
+.rx-t b{font-weight:600;color:var(--tx);text-align:center;overflow:hidden;text-overflow:ellipsis}
+.rx-t .rp-ni,.rx-3 .rp-ni{text-align:center;padding:7px 4px}
+.rx-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rx-3 label{font-size:12px;color:var(--tx3)}
+.rx-3 .rp-ni{margin-top:4px}
+.rx-b{font-size:12px;color:var(--tx2);line-height:1.5;margin-top:8px;padding:10px 12px;background:var(--surf2);border-radius:var(--r-sm)}
+#rx-info{margin-top:16px}
+.rx-b b{font-weight:600;color:var(--tx)}
+.rx-b.warn{border-left:3px solid var(--amber)}
+.rx-b.ok{border-left:3px solid var(--green)}
 /* KPI summary cards grid */
 .rp-sec-mehr{display:none}
 .rp-sidebar.erweitert .rp-sec-mehr{display:block}

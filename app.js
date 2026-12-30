@@ -138,7 +138,8 @@ var AzureSync = (function() {
   // verwerfen. Dann lieber den Pull aufschieben (nächster Poll holt es nach).
   function _hasUnsavedInput() {
     try {
-      var note = document.getElementById('np-note');
+      var note = document.getElementById('np-note'), a = document.activeElement;
+      if (a && a.closest && a.closest('#rx') && a.value !== a.defaultValue) return true;   // Ruhestandsplan: Feld gerade in Arbeit
       return !!((typeof amt !== 'undefined' && amt) || (note && note.value.trim()));
     } catch(e) { return false; }
   }
@@ -4669,7 +4670,7 @@ function rpToggleSidebar(){
     // aufklappen → zu den Einstellungen springen, zuklappen → zurück nach oben
     if(window.innerWidth<960){
       var page=document.getElementById('p-rente');
-      var sec=document.querySelector('#p-rente .rp-sidebar .rp-sec');
+      var sec=document.querySelector('#p-rente .rp-sidebar .rp-sec:not([hidden])');
       if(!collapsed&&sec) sec.scrollIntoView({behavior:'smooth',block:'start'});
       else if(page) page.scrollTo({top:0,behavior:'smooth'});
     }
@@ -4824,6 +4825,7 @@ function rpRenderPersonToggle(){
 }
 
 function rpSelectPerson(id){
+  if(_rpQsTimer) _rpQuickSaveNow();   // noch wartende Eingabe gehört zur bisherigen Person
   rpS.person=id;
   rpRender();
 }
@@ -5520,6 +5522,7 @@ function rpQuickSave() {
   _rpQsTimer = setTimeout(_rpQuickSaveNow, 300);
 }
 function _rpQuickSaveNow() {
+  clearTimeout(_rpQsTimer); _rpQsTimer = null;
   // Verknüpfte Alter auf aktuelles Rentenalter setzen, bevor DOM gelesen wird
   var _retAgeNow = parseInt((document.getElementById('rp-retage')||{}).value||'')||63;
   if(rpS.ruerupLinkedAge){
@@ -5555,7 +5558,7 @@ function _rpQuickSaveNow() {
     gesetzlicheRente: {
       currentEntgeltpunkte:      parseFloat(document.getElementById('rp-punkte').value) || 0,
       dataDate:                  document.getElementById('rp-punkte-date').value.trim(),
-      estimatedNewPointsPerYear: parseFloat(document.getElementById('rp-punkte-year').value) || 1.8,
+      estimatedNewPointsPerYear: (function(v){ return isFinite(v)?v:1.8; })(parseFloat(document.getElementById('rp-punkte-year').value)),
       rentenwertWest:            parseFloat(document.getElementById('rp-rentenwert').value) || 40.79,
     },
     direktzusage: {
@@ -5680,6 +5683,9 @@ function rpUpdateEpYearUI(personId){
   var profile=store.retirement&&store.retirement.profiles&&store.retirement.profiles[personId]||{};
   var mode=profile.epPerYearMode||'auto';
   var autoVal=rpCalcEpPerYear(personId);
+  // Wert steht in gesetzlicheRente. Früher wurde profile.estimatedNewPointsPerYear gelesen (gibt es nicht): Der Regler sprang
+  // beim Füllen auf 1,8, und die nächste Änderung an einem anderen Feld speicherte das (Fund 30.12.2026).
+  var gesp=(profile.gesetzlicheRente||{}).estimatedNewPointsPerYear;
   var hasData=autoVal!==null;
 
   var elAuto=document.getElementById('rp-py-auto');
@@ -5697,7 +5703,7 @@ function rpUpdateEpYearUI(personId){
     // Kein Gehalt: immer manueller Slider (rp-py-nodata)
     if(elNoData)elNoData.style.display='block';
     var ndSlider=document.getElementById('rp-punkte-year-sl-nd');
-    var curVal=profile.estimatedNewPointsPerYear||1.8;
+    var curVal=gesp!=null?gesp:1.8;
     if(ndSlider)ndSlider.value=curVal;
     if(elHidden)elHidden.value=curVal;
     if(elSv)elSv.textContent=curVal.toFixed(2);
@@ -5711,7 +5717,7 @@ function rpUpdateEpYearUI(personId){
   } else {
     // Manuell-Modus: Slider zeigen
     if(elManual)elManual.style.display='block';
-    var manVal=profile.estimatedNewPointsPerYear||autoVal||1.8;
+    var manVal=gesp!=null?gesp:(autoVal||1.8);
     var sl=document.getElementById('rp-punkte-year-sl');
     if(sl)sl.value=manVal;
     if(elHidden)elHidden.value=manVal;
@@ -5756,6 +5762,7 @@ function rpUpdateSidebarLiveInfo() {
   var depotVal=FP.Calculator.vorsorgeItems(personId).reduce(function(s,i){return s+i.value;},0);
   var sp=FP.Calculator.vorsorgeSparrate(personId);
   rpRenderDepotWahl(personId);
+  rxRender();
   var depInfo=document.getElementById('rp-depot-live-info');
   if(depInfo) depInfo.innerHTML='<strong>Vorsorge-Depot (Anteil):</strong> '+eur(depotVal)+' · Sparrate: '+eur(sp)+'/Monat<br><span style="opacity:.7;font-size:12px">= eigene Anlagen + ½ gemeinsame, ohne Immobilien, Sonstiges und abgewählte</span>';
   var hdrInfo=document.getElementById('rp-depot-hdr-info');
@@ -5796,6 +5803,94 @@ function rpRenderDepotWahl(personId){
       rpRenderMain();
     });
   });
+}
+
+/* ── Karte „Ruhestandsplan“ (Schritt 2, 30.12.2026) ──
+   Felder des Plans für beide Personen. Lesen/Schreiben nur über FP.Store.Retirement; jedes Feld speichert beim Verlassen
+   einzeln, Auto/Erbe/Nebenjob als Ganzes. Nur neue Navigation. Ergebnisse kommen mit Schritt 3 in einen eigenen Reiter. */
+var rxOpen=true;
+function rxToggle(){ rxOpen=!rxOpen; rxRender(); }
+// Deutsche Zahl lesen: 50.000 · 1.100,50 · 37500 → Zahl; leer → null; sonst NaN
+function rxNum(t){
+  var s=String(t||'').replace(/[€%\s]/g,'');
+  if(!s) return null;
+  if(!/^(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(s)) return NaN;
+  return parseFloat(s.replace(/\./g,'').replace(',','.'));
+}
+function rxFmt(v,art){ return v==null?'':art==='jahr'||art==='mon'?String(v):Number(v).toLocaleString('de-DE',{maximumFractionDigits:2}); }
+function rxIn(k,teil,art,label,ph){
+  var w=FP.Store.Retirement.value(k), v=teil?(w?w[teil]:null):w;
+  return '<input class="rp-ni" type="text" inputmode="'+(art==='mon'?'text':'decimal')+'" autocomplete="off" data-k="'+k+'"'+(teil?' data-t="'+teil+'"':'')+
+    ' data-art="'+(art||'zahl')+'" aria-label="'+label+'" value="'+rxFmt(v,art)+'" placeholder="'+(ph||'–')+'" onchange="rxSave(this)">';
+}
+function rxRow(label,inp,unit){ return '<label class="rx-r"><span class="rx-l">'+label+'</span><span class="rx-i">'+inp+'<span class="rx-u">'+(unit||'')+'</span></span></label>'; }
+function rxRender(){
+  var el=document.getElementById('rx'); if(!el) return;
+  el.hidden=!NN_ON; if(!NN_ON) return;
+  if(el.contains(document.activeElement)&&document.activeElement.tagName==='INPUT') { rxInfo(); return; }   // nie unter dem Finger neu zeichnen
+  var store=FP.Store.get(), partner=!!store.settings.partnerEnabled, n1=rpPersonName('person_1',store), n2=rpPersonName('person_2',store);
+  var h='<div class="rp-sec-hdr" onclick="rxToggle()"><span>Ruhestandsplan</span><span class="rp-sec-arr'+(rxOpen?' open':'')+'">▼</span></div>';
+  if(rxOpen){
+    var pers=function(label,feld,art,ph){ return '<span>'+label+'</span>'+rxIn('p1'+feld,'',art,label+' '+n1,ph)+(partner?rxIn('p2'+feld,'',art,label+' '+n2,ph):''); };
+    h+='<div class="rp-sec-body"><div class="rx-h">'+(partner?'Gilt für euch beide. ':'')+'Leere Felder zählen nicht mit.</div>'+
+      '<div class="rx-g">Aufhören und Rente</div><div class="rx-t'+(partner?'':' solo')+'"><span></span><b>'+n1+'</b>'+(partner?'<b>'+n2+'</b>':'')+
+        pers('Aufhören mit','Stop','','Alter')+pers('Gesetzliche Rente ab','Rente','','Alter')+pers('Versichert seit','Versichert','mon','MM.JJJJ')+'</div>'+
+        '<div class="rx-h">„Versichert seit“ prüft die 35 Jahre, die für eine Rente ab 63 nötig sind.</div>'+
+      '<div class="rx-g">Bis zum Aufhören</div>'+rxRow('Sparen im Jahr',rxIn('sparenJahr','','','Sparen im Jahr'),'€')+
+        rxRow('Davon aufs Tagesgeld',rxIn('sparenTagesgeld','','','Anteil Tagesgeld'),'%')+
+        rxRow('Umschichtung in ETF',rxIn('umschichtung','','','Umschichtung in ETF'),'€')+
+        (partner?rxRow('Nettolohn '+n2,rxIn('p2Netto','','','Nettolohn '+n2),'€/Monat'):'')+
+      '<div class="rx-g">Große Posten</div>'+
+        '<div class="rx-s">Auto</div>'+rxRow('Preis je Auto',rxIn('auto','betrag','','Preis je Auto'),'€')+
+        '<div class="rx-3"><label>Alle … Jahre'+rxIn('auto','alle','','Autokauf alle wie viele Jahre')+'</label><label>Zuerst'+rxIn('auto','ab','jahr','Erstes Auto im Jahr','JJJJ')+'</label><label>Zuletzt'+rxIn('auto','bis','jahr','Letztes Auto im Jahr','JJJJ')+'</label></div>'+
+        '<div class="rx-h">Preis nach Abzug dessen, was das alte Auto bringt.</div>'+
+        '<div class="rx-s">Erbe</div>'+rxRow('Betrag',rxIn('erbe','betrag','','Erbe Betrag'),'€')+rxRow('Jahr',rxIn('erbe','jahr','jahr','Erbe Jahr','JJJJ'))+
+        '<div class="rx-s">Nebenjob nach dem Aufhören'+(partner?' ('+n1+')':'')+'</div>'+rxRow('Netto',rxIn('job','netto','','Nebenjob netto'),'€/Monat')+rxRow('Bis Alter',rxIn('job','bis','','Nebenjob bis Alter'),'Jahre')+
+      '<div class="rx-g">In schlechten Börsenjahren</div>'+rxRow('Weniger ausgeben',rxIn('krise','','','Weniger ausgeben in schlechten Börsenjahren'),'%')+
+      '<div id="rx-info"></div></div>';
+  }
+  el.innerHTML=h; rxInfo();
+}
+// Unter den Feldern: was schon aus der App kommt, was fehlt, was zu beachten ist
+function rxInfo(){
+  var el=document.getElementById('rx-info'); if(!el) return;
+  var r; try{ r=FP.Calculator.ruhestandInput(rpS.scenarioId); }catch(e){ el.innerHTML=''; return; }
+  var i=r.ist, li=function(a){ return a.map(function(t){ return '<div>'+esc(t)+'</div>'; }).join(''); };
+  var kinder=i.kinder.filter(Boolean);
+  el.innerHTML=(r.fehlt.length?'<div class="rx-b warn"><b>Fehlt noch</b>'+li(r.fehlt)+'</div>':'<div class="rx-b ok"><b>Angaben vollständig</b><div>Das Ergebnis kommt im nächsten Schritt dazu.</div></div>')+
+    (r.hinweise.length?'<div class="rx-b warn"><b>Zu beachten</b>'+li(r.hinweise)+'</div>':'')+
+    '<div class="rx-b"><b>Kommt schon aus der App</b><div>ETF und Aktien '+fpEur0(i.depot)+', Tagesgeld und Konten '+fpEur0(i.tagesgeld)+' (ohne Immobilie und abgewählte Anlagen)</div>'+
+    '<div>Ausgaben im Ruhestand '+fpEur0(i.ausgaben)+' im Monat</div>'+
+    (kinder.length?'<div>Kinder geboren '+esc(kinder.join(' und '))+', Studium '+fpEur0(i.studium.kosten)+' im Monat, '+esc(i.studium.jahre)+' Jahre</div>':'')+
+    '<div>Renten, Verträge, Rendite und Inflation wie im Rente-Tab</div></div>';
+}
+function rxSave(inp){
+  var R=FP.Store.Retirement, k=inp.getAttribute('data-k'), teil=inp.getAttribute('data-t'), art=inp.getAttribute('data-art'), alt=R.value(k), v, ch={};
+  if(art==='mon'){
+    var m=/^(\d{1,2})\D?(\d{4})$/.exec(inp.value.trim());
+    v=!inp.value.trim()?null:m?('0'+m[1]).slice(-2)+'.'+m[2]:NaN;
+  } else v=rxNum(inp.value);
+  var zurueck=function(t){ inp.value=rxFmt(teil?(alt?alt[teil]:null):alt,art); toast(t); };
+  if(v!==v){ zurueck('Bitte eine gültige Zahl eingeben'); return; }
+  if(teil){
+    // Gruppe als Ganzes lesen; ohne Betrag gibt es den Posten nicht
+    var g={}, felder={auto:['betrag','alle','ab','bis'],erbe:['betrag','jahr'],job:['netto','bis']}[k], box=document.getElementById('rx');
+    felder.forEach(function(t){ g[t]=rxNum(box.querySelector('[data-k="'+k+'"][data-t="'+t+'"]').value); });
+    if(!g[felder[0]]) { if(!alt&&v!==null&&teil!==felder[0]) return; g=null; }
+    else if(k==='auto'){
+      var J=new Date().getFullYear();
+      if(g.alle===null) g.alle=8; if(g.ab===null) g.ab=J+1; if(g.bis===null) g.bis=g.ab+30;
+    } else if(g[felder[1]]===null){                       // zweite Angabe fehlt noch: nichts Halbes speichern
+      if(alt) zurueck('Zum Entfernen den Betrag löschen'); else toast(k==='erbe'?'Bitte noch das Jahr eintragen':'Bitte noch das Alter eintragen');
+      return;
+    }
+    v=g;
+  }
+  ch[k]=v;
+  try{ R.updatePlan(ch); }catch(e){ zurueck('Dieser Wert passt hier nicht'); return; }
+  var neu=R.value(k);
+  document.getElementById('rx').querySelectorAll('[data-k="'+k+'"]').forEach(function(f){ var t=f.getAttribute('data-t'); f.value=rxFmt(t?(neu?neu[t]:null):neu,f.getAttribute('data-art')); });
+  rxInfo();
 }
 
 /* ── Vertragsbetrag → heutige Kaufkraft, unter dem Eingabefeld ── */

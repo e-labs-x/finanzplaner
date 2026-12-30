@@ -1,6 +1,6 @@
 # Finanzplaner — Claude Code Session Guide
 
-**Aktuelle Version:** v12.2 (`FP_VERSION = '12.2.0'`, `STORE_VERSION = 6`) | **Cache-Stand:** `?v=20261229e`
+**Aktuelle Version:** v12.2 (`FP_VERSION = '12.2.0'`, `STORE_VERSION = 6`) | **Cache-Stand:** `?v=20261230b`
 **Letzter Stand:** 18.10.2026 (Audit-Pakete 1, 3, 2: ein Schreibweg, eine Vorlagen-Regel, Sync-Garantien) — gepflegte Aufgabenliste ist `TODO.md`, nicht dieser Guide
 
 ---
@@ -210,6 +210,8 @@ selben `_save()` mit. „↻ Kurse aktualisieren“ im Vermögen ruft zuerst `st
 **Ruhestandsplan (seit 29.12.2026, Store weiter v6):** freiwillige Rentenangaben in `retirement.plan = {werte, at}`, je Feld eigene Änderungszeit.
 Lesen nur über `Store.Retirement.value(feld)`, schreiben nur über `Retirement.updatePlan({feld: wert|null})`, zusammenführen nur über `FP.mergePlan`
 (jüngere Änderung je Feld gewinnt, Reihenfolge egal). Neues Feld = Regel in `planValid`. Übriges `retirement` kommt beim Zusammenführen weiter vom Server.
+- Karte „Ruhestandsplan“ (`rx…` in app.js, nur neue Navigation): zusammengehörende Angaben (`auto`, `erbe`, `job`) sind je **ein** Feld, nie halb speichern. Übersetzung Store → Rechner
+  nur in `Calculator.ruhestandInput()` (liefert `eingabe` oder `fehlt`); Punkte je Jahr nur `Calculator.epProJahr`, Ausgaben nur `Calculator.ausgabenRuhestand`.
 - Welche Anlagen für die Rente zählen: nur `Calculator.vorsorgeItems(personId)` / `vorsorgeSparrate(personId)`. Alter der Kinder: nur `Calculator.kinder()`.
 - Vertragsbeträge (Betriebsrente, Rürup, weitere, Einmalzahlungen) sind Euro des Auszahlungsjahres → `calcRente` rechnet sie in heutige Kaufkraft um.
 - **`ruhestand.js`:** Eingabe-Objekt rein, Ergebnis-Objekt raus — kein DOM, kein Store, keine privaten Zahlen, Zeit nur in ganzen Monaten. Einstieg:

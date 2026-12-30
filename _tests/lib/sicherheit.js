@@ -78,6 +78,7 @@
       add('Rente ' + t, function () { nav('rente'); rpSelectTab(t); });
     });
     add('Rente Person 2', function () { nav('rente'); rpS.person = 'person_2'; rpRenderMain(); rpS.person = 'person_1'; });
+    add('Rente Ruhestandsplan', function () { nav('rente'); var alt = NN_ON; NN_ON = true; rxOpen = true; rxRender(); NN_ON = alt; });
     ['gruppen', 'kategorien', 'objekte'].forEach(function (v) {
       add('Uebersicht ' + v, function () { nav('auswertung'); avS.katView = v; avS.detail = null; avRender(); });
     });

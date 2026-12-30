@@ -24,6 +24,12 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
 
 ---
 
+## Ruhestandsrechner Schritt 2 (30.12.2026, `?v=20261230b`)
+- Karte „Ruhestandsplan“ oben in den Rente-Einstellungen (nur neue Navigation), neue Planfelder, `Calculator.ruhestandInput()`. Noch ohne Ergebnis-Anzeige (Schritt 3).
+- Fehler behoben: Das Rente-Formular las „Neue Punkte/Jahr“ aus dem falschen Feld und setzte einen eigenen Wert beim nächsten Speichern zurück; Personenwechsel verwarf eine wartende Eingabe.
+- Prüfungen: `plan.js` (Karte, 390 px), Übersetzung in `ruhestand.test.js`, Rundreise Formular in `rundgang.js`.
+- Offen: Schritt 3 (sichtbarer Reiter; vorher Rechenzeit auf dem iPhone messen). Erbimmobilie und Einmalzahlungen zählen im neuen Rechner noch nicht mit.
+
 ## 🆕 Ruhestandsrechner Schritt 1: Rechenteil (29.12.2026, `?v=20261229e`) — live, unsichtbar
 - Neue Datei `ruhestand.js` (reine Funktionen, ohne private Zahlen): Verlauf je Monat, Erfolgsquote mit Band, sichere Ausgaben.
 - Steuertarif, Besteuerungs-/Ertragsanteil und Beitragssätze dorthin verschoben; `store.js` ruft sie auf. `calcRente` vorher/nachher identisch.

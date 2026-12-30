@@ -68,8 +68,8 @@ check('Sicher ausgeben passt zur Quote: Betrag hält das Ziel, 50 € mehr nicht
 
 // ── Einbau in die App ──
 const storeSrc = fs.readFileSync(path.join(dir, 'store-allein.js'), 'utf8');
-function lade(src) {
-  const mem = { finanzplaner_v3: JSON.stringify((d => { d = d.store || d; if (d.settings && d.settings.azureSync) d.settings.azureSync.enabled = false; return d; })(JSON.parse(fs.readFileSync(dataPath, 'utf8')))) };
+function lade(src, aendern) {
+  const mem = { finanzplaner_v3: JSON.stringify((d => { d = d.store || d; if (aendern) aendern(d); if (d.settings && d.settings.azureSync) d.settings.azureSync.enabled = false; return d; })(JSON.parse(fs.readFileSync(dataPath, 'utf8')))) };
   const ctx = { window: { dispatchEvent() {}, addEventListener() {} }, console: { log() {}, warn() {}, error() {} }, CustomEvent: function () {},
     localStorage: { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } } };
   vm.createContext(ctx); vm.runInContext(src, ctx); ctx.window.FP.Store.load(); return ctx.window.FP;
@@ -78,6 +78,41 @@ check('Fehlt ruhestand.js (altes index.html nach einem Update), lädt die App tr
   const n = lade(storeSrc).Store.get().transactions.length; return [n > 0 && n === lade(rhSrc + '\n' + storeSrc).Store.get().transactions.length, n]; });
 check('Steuertarif und Beitragssätze stehen nur in ruhestand.js', () => !/12348\)|914\.51|kvFreibetragBav:|5512/.test(storeSrc) && /914\.51/.test(rhSrc));
 check('ruhestand.js: kein DOM, kein Store, kein Speicher', () => !/\bdocument\.|\bwindow\.|localStorage|FP\.Store/.test(rhSrc));
+// Übersetzung Store → Eingabe mit erfundenen Angaben
+const alles = rhSrc + '\n' + storeSrc;
+const erfunden = st => {
+  delete st.retirement.plan; st.settings.partnerEnabled = true; st.settings.kinder = { anzahl: 1, ausbildungKosten: 500, ausbildungDauer: 3 }; st.espp = Object.assign({}, st.espp, { zyklen: [] });
+  st.settings.steuerlicheVeranlagung = 'gemeinsam';
+  st.persons[0].birthDate = '01.05.1975'; st.persons[1].birthDate = '20.08.1980';
+  const a = (id, type, ownerId, value, costBasis) => ({ id, name: id, type, ownerId, status: 'aktiv', currency: 'EUR', costBasis, snapshots: [{ date: '01.2026', value }] });
+  st.assets = [a('e1', 'etf', 'person_1', 100000, 60000), a('t1', 'tagesgeld', 'joint', 50000), a('e2', 'etf', 'person_2', 20000), a('haus', 'immobilie', 'person_1', 1), a('aus', 'etf', 'joint', 9999, 1)];
+  const p = st.retirement.profiles, leer = { ausgabenOverride: null, weitereRentenversicherungen: [], kinderKostenOverride: null, kinderDauerOverride: null };
+  Object.assign(p.person_1, leer, { monthlyExpenseInRetirement: 2500, direktzusage: { monthlyAmountAtStart: 700, startAge: 65, dynamicPct: 1 }, ruerupRente: { monthlyAmountAtStart: 90, startAge: 58, linkedAge: true } });
+  Object.assign(p.person_2, leer, { monthlyExpenseInRetirement: 300, direktzusage: {}, ruerupRente: {} });
+};
+const PLAN = { p1Stop: 60, p1Rente: 65, p2Stop: 60, p2Rente: 63, sparenJahr: 12000, sparenTagesgeld: 25, umschichtung: 30000, p2Netto: 1500, kind1Geb: '04.2016', 'depotAus:aus': true };
+check('Übersetzung: Vermögen, Umschichtung, Kaufpreis, Ausgaben, Kinder', () => {
+  const FP = lade(alles, erfunden); FP.Store.Retirement.updatePlan(PLAN); const r = FP.Calculator.ruhestandInput(), e = r.eingabe, v = e.vermoegen;
+  return [v.tagesgeld === 20000 && v.depot === 150000 && v.einstand === 90000 && e.ausgaben === 2800 && e.kinder[0] === M(2016, 4) && e.studium.kosten === 500 && e.studium.jahre === 3 && e.sparen.anteilTagesgeld === 0.25 && near(e.anteilIch, 125000 / 170000, 1e-9) && e.splitting
+    && r.hinweise.some(h => h.includes('e2')) && !r.hinweise.some(h => h.includes('e1')), JSON.stringify(v)]; });
+check('Übersetzung: Alter und Verträge unabhängig vom alten Regler, am Ersten geboren zählt der Vormonat', () => {
+  const FP = lade(alles, st => { erfunden(st); st.retirement.profiles.person_1.targetRetirementAge = 58; }); FP.Store.Retirement.updatePlan(PLAN); const p = FP.Calculator.ruhestandInput().eingabe.personen[0];
+  return p.geburt === M(1975, 4) && p.arbeitsende === 60 && p.rente.beginn === 65 && p.vertraege.map(x => x.ab).join() === [M(2040, 5), M(2040, 5)].join() && p.vertraege[0].dynamik === 0.01; });
+check('Übersetzung: 45 Jahre versichert = kein Abschlag ab 65, unter 35 Jahren Rente erst mit 67', () => {
+  const FP = lade(alles, erfunden), R1 = FP.Store.Retirement; R1.updatePlan(Object.assign({}, PLAN, { p1Versichert: '07.1990', p2Versichert: '01.2010' })); const a = FP.Calculator.ruhestandInput();
+  R1.updatePlan({ p1Versichert: '05.1990', p1Stop: 65 }); const b = FP.Calculator.ruhestandInput().eingabe.personen[0].rente.abschlagsfrei;
+  R1.updatePlan({ p1Versichert: '06.1995' }); const c = FP.Calculator.ruhestandInput().eingabe.personen[0].rente.abschlagsfrei;
+  return !a.eingabe.personen[0].rente.abschlagsfrei && b === true && c === false && a.hinweise.some(h => /35 Versicherungsjahre.*67/.test(h)); });
+check('Ohne Pflichtangaben keine Eingabe, fehlende werden genannt; Partner aus = nur eine Person', () => {
+  const FP = lade(alles, erfunden), n = FP.Calculator.ruhestandInput(); const solo = lade(alles, st => { erfunden(st); st.settings.partnerEnabled = false; });
+  solo.Store.Retirement.updatePlan({ p1Stop: 60, p1Rente: 65, sparenJahr: 0 }); const s = solo.Calculator.ruhestandInput();
+  return [n.eingabe === null && n.fehlt.length === 6 && s.eingabe.personen.length === 1 && s.eingabe.splitting === false && s.eingabe.ausgaben === 2500 && R.verlauf(s.eingabe).zeilen.length > 30, n.fehlt.length]; });
+check('Plan: ungültige Werte abgelehnt, gleicher Posten ist keine Änderung, gelesener Posten ist eine Kopie', () => {
+  const S = lade(alles, erfunden).Store.Retirement; let ab = 0;
+  [{ p1Rente: 62 }, { p1Stop: 58.3 }, { sparenJahr: -1 }, { krise: '5' }, { sparenTagesgeld: 101 }, { auto: { betrag: 1, alle: 2 } }, { auto: { betrag: 1, alle: 5, ab: 2040, bis: 2030 } }, { erbe: { jahr: 2040, betrag: 5 } }, { job: [] }].forEach(x => { try { S.updatePlan(x); } catch (e) { ab++; } });
+  const er = { betrag: 5, jahr: 2040 }; const x = S.updatePlan({ erbe: er }), y = S.updatePlan({ erbe: { betrag: 5, jahr: 2040 } }); S.value('erbe').betrag = 9;
+  return [ab === 9 && x === true && y === false && S.value('erbe').betrag === 5, ab]; });
+
 check('Datenschutz: keine Namen und keine privaten Beträge aus den Daten im Code', () => {
   const st = lade(rhSrc + '\n' + storeSrc).Store.get(), code = rhSrc + fs.readFileSync(__filename, 'utf8'), treffer = [];
   st.persons.forEach((p, i) => { if (p.name && p.name.length > 2 && !/^person/i.test(p.name) && new RegExp('\\b' + p.name.split(' ')[0].replace(/\W/g, '') + '\\b', 'i').test(code)) treffer.push('Name ' + (i + 1)); });

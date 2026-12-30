@@ -45,6 +45,23 @@
         if ((document.getElementById('st-cats').textContent || '').indexOf('Rundgang Neu B') < 0)
           errs.push('Kategorie „+ Neu“ (Einstellungen) erscheint nicht in der Liste');
       } catch (e) { errs.push('Kategorien-Dialog: ' + e.message); }
+      // Rente-Formular (30.12.2026): Füllen + Speichern ohne Eingabe darf nichts verändern; wartende Eingabe überlebt den Personenwechsel
+      try {
+        nav('rente');
+        var flach = function (o, p, r) { Object.keys(o || {}).forEach(function (k) { var v = o[k]; if (v && typeof v === 'object') flach(v, p + k + '.', r); else r[p + k] = v; }); return r; };
+        ['person_1', 'person_2'].forEach(function (pid) {
+          if (!FP.Store.get().retirement.profiles[pid]) return;
+          FP.Store.Settings.updateRetirementProfile(pid, { gesetzlicheRente: { estimatedNewPointsPerYear: 0.55 }, epPerYearMode: 'manuell' });
+          rpSelectPerson(pid);
+          var vor = flach(JSON.parse(JSON.stringify(FP.Store.get().retirement.profiles[pid])), '', {});
+          _rpQuickSaveNow();
+          var nach = flach(FP.Store.get().retirement.profiles[pid], '', {});
+          Object.keys(vor).forEach(function (k) { if (vor[k] !== nach[k]) errs.push('Rente-Formular ' + pid + ' ' + k + ': ' + vor[k] + ' -> ' + nach[k]); });
+        });
+        rpSelectPerson('person_1');
+        document.getElementById('rp-punkte').value = '33.3'; rpQuickSave(); rpSelectPerson('person_2');
+        if (FP.Store.get().retirement.profiles.person_1.gesetzlicheRente.currentEntgeltpunkte !== 33.3) errs.push('Rente: Eingabe beim Personenwechsel verloren');
+      } catch (e) { errs.push('Rente-Formular: ' + e.message); }
       // Excel-Export: Datei abfangen statt herunterladen; Blatt „Sparpläne“ = alle Sparraten der Daten
       var xInfo = 'Excel nicht geprueft';
       function finish() {

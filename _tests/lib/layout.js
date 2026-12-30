@@ -50,9 +50,9 @@
       var vis = function (sel) { var e = d.querySelector(sel); return !!e && e.getBoundingClientRect().height > 0; };
       var fab = d.querySelector('#p-rente .rp-fab');
       fab.click();
-      var zu = { person: vis('#rp-person-bar'), einst: vis('#p-rente .rp-sidebar .rp-sec') };
+      var zu = { person: vis('#rp-person-bar'), einst: vis('#p-rente .rp-sidebar .rp-sec:not([hidden])') };
       fab.click();
-      var auf = { person: vis('#rp-person-bar'), einst: vis('#p-rente .rp-sidebar .rp-sec') };
+      var auf = { person: vis('#rp-person-bar'), einst: vis('#p-rente .rp-sidebar .rp-sec:not([hidden])') };
       info.push('Knopf zu: Person ' + zu.person + '/Einst. ' + zu.einst + ', auf: ' + auf.person + '/' + auf.einst);
       if (!zu.person || zu.einst || !auf.person || !auf.einst) errs.push('iphone: Einklapp-Knopf ' + JSON.stringify({ zu: zu, auf: auf }));
     } catch (e) { errs.push('Einklapp-Knopf: ' + e.message); }
