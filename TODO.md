@@ -677,7 +677,7 @@ _Kontext: Die Inventar-App nutzt dieselbe Azure-SAS-Technik und hat diese drei P
 ### Wartung / Sonstiges _(aus CLAUDE.md-Backlog)_
 - [ ] **Kategorien / Fixkosten** — UX-Überarbeitung des Eingabe-Flows (vereinfachen)
 - [x] **Google Fonts lokal hosten** — entfällt, seit 22.11.2026 Systemschrift ohne Google
-- [ ] **Altes Daten-Repo löschen** — `e-labs-x/finanzplaner-data` (alter GitHub-Sync) nach Übergangszeit entfernen
+- [x] **Altes Daten-Repo gelöscht** (01.01.2027) — alter GitHub-Sync; Sicherung mit ganzem Verlauf privat in OneDrive
 
 ---
 
