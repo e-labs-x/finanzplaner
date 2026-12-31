@@ -597,8 +597,11 @@ nur auf iOS, nur wenn die 768px-Grenze überschritten wird (iPad also nie), Tab 
 Abgleich mit dem alten Konzept am 31.12.2026: Arbeitsende ≠ Rentenbeginn je Person, gemeinsames Vermögen auf einem Zeitstrahl,
 Einnahmen/Ausgaben/Steuer/Krankenkasse je Jahr, Partner in der Lücke mitversichert, Tagesgeld-Puffer von zwei Jahresbedarfen,
 weniger Ausgaben in der Krise, Erbe und „reicht in X von 100 Fällen“ sind in `ruhestand.js` umgesetzt.
-**Bewusst nicht gebaut:** Anleihen-Stufe und Aktienanteil, der mit dem Alter sinkt (Glidepath). Nur auf Nutzerwunsch.
 **Rest:**
+- [ ] **Anleihen und sinkender Aktienanteil gemeinsam ansehen** (Nutzerwunsch 31.12.2026): Der Rechner kennt nur Aktien und Tagesgeld.
+  Vorher klären: (1) fester Anleihen-Anteil, mit dem Alter sinkender Aktienanteil oder beides, (2) welche Annahmen (Rendite, Schwankung,
+  Zusammenhang mit Aktien; in `ruhestand.js` ist der vierte Zufallswert dafür frei), (3) ein Regler auf der bestehenden Seite, keine
+  zweite Ansicht. Der Bericht hat Aufteilungen schon verglichen (Kapitel 7, privat in OneDrive) → damit abgleichen. Erst Muster zeigen, dann bauen.
 - [ ] Eindruck und Rechenzeit der Rente-Seite auf dem iPhone
 - [ ] Kaufpreis beim ETF von Person 2 eintragen (sonst zählt der ganze Wert als Gewinn, Steuer eher zu hoch)
 - [ ] Danach alten Rente-Code entfernen (alte Ansicht, `rpRenderTabEntnahme/Depot`)
