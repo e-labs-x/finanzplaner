@@ -210,11 +210,12 @@ selben `_save()` mit. „↻ Kurse aktualisieren“ im Vermögen ruft zuerst `st
 **Ruhestandsplan (seit 29.12.2026, Store weiter v6):** freiwillige Rentenangaben in `retirement.plan = {werte, at}`, je Feld eigene Änderungszeit.
 Lesen nur über `Store.Retirement.value(feld)`, schreiben nur über `Retirement.updatePlan({feld: wert|null})`, zusammenführen nur über `FP.mergePlan`
 (jüngere Änderung je Feld gewinnt, Reihenfolge egal). Neues Feld = Regel in `planValid`. Übriges `retirement` kommt beim Zusammenführen weiter vom Server.
-- Karte „Ruhestandsplan“ (`rx…` in app.js, nur neue Navigation): zusammengehörende Angaben (`auto`, `erbe`, `job`) sind je **ein** Feld, nie halb speichern. Übersetzung Store → Rechner
-  nur in `Calculator.ruhestandInput()` (liefert `eingabe` oder `fehlt`); Punkte je Jahr nur `Calculator.epProJahr`, Ausgaben nur `Calculator.ausgabenRuhestand`.
-- Reiter „Ruhestand“ (`rh…` in app.js, nur neue Navigation, Schritt 3): Regler probieren nur aus (`rhS`), schreiben nie. Gerechnet wird nur über `FPRuhestand.auftrag` — normal in
-  `ruhestand.js` als Web Worker (dieselbe Datei, `?v=` aus dem script-Tag), sonst `Calculator.ruhestandRechnen`. Ergebnisse je Eingabe gemerkt (`rhErg`), überholte Rechnung wird abgebrochen.
-  Alte Kacheln sind dort ausgeblendet (`.rh-an`), weil sie anders rechnen.
+- **Rente-Seite** (`ru…` in app.js, `#ru`, seit 31.12.2026): neue Navigation zeigt nur diese eine Seite, die alte Navigation nur die alte Ansicht (`.rp-layout`). Nie wieder eine zweite
+  Ansicht oder Eingabestelle danebenstellen (Nutzer: „zu unübersichtlich“) — ersetzen, nicht ergänzen. Regler speichern beim Loslassen (`ruLos`), Planfelder über `rxIn`/`rxSave`, Rentenprofil über `ruRente`.
+- Zusammengehörende Angaben (`auto`, `erbe`, `job`) sind je **ein** Feld, nie halb speichern. Übersetzung Store → Rechner nur in `Calculator.ruhestandInput(probe)` (liefert `eingabe` oder `fehlt`,
+  dazu `renten` mit Beginn/Abschlag). Rendite über Inflation und Inflation kommen aus dem Plan (Vorgabe 3,5 % / 2 %), nicht mehr aus den Szenarien. Punkte je Jahr nur `Calculator.epProJahr`.
+- Rente ab 65 rechnet für Person 1 ohne Abzug und mit freiwilligen Mindestbeiträgen; 45 Jahre sind ohne „Versichert seit“ angenommen (Hinweis auf der Seite).
+- Gerechnet wird nur über `FPRuhestand.auftrag` — normal in `ruhestand.js` als Web Worker (dieselbe Datei, `?v=` aus dem script-Tag), sonst `Calculator.ruhestandRechnen`. Ergebnisse je Eingabe gemerkt (`ruErg`), überholte Rechnung wird abgebrochen.
 - Welche Anlagen für die Rente zählen: nur `Calculator.vorsorgeItems(personId)` / `vorsorgeSparrate(personId)`. Alter der Kinder: nur `Calculator.kinder()`.
 - Vertragsbeträge (Betriebsrente, Rürup, weitere, Einmalzahlungen) sind Euro des Auszahlungsjahres → `calcRente` rechnet sie in heutige Kaufkraft um.
 - **`ruhestand.js`:** Eingabe-Objekt rein, Ergebnis-Objekt raus — kein DOM, kein Store, keine privaten Zahlen, Zeit nur in ganzen Monaten. Einstieg:

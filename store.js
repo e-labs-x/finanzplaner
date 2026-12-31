@@ -587,6 +587,7 @@ function mergeDeadline(target, other) {
 //   depotAus:<Anlage-id> true       Anlage zählt nicht für die Rente (z. B. Kinderdepot)
 //   p1Stop, p2Stop / p1Rente, p2Rente   Alter: Arbeitsende / Beginn der gesetzlichen Rente (unabhängig vom alten Regler)
 //   p1Versichert, p2Versichert 'MM.JJJJ' · sparenJahr € · sparenTagesgeld % · umschichtung € · p2Netto €/Monat · krise %
+//   ausgaben €/Monat (Haushalt, ersetzt die Werte je Person) · rendite, inflation %   (rendite = Aktien über der Inflation)
 //   auto {betrag,alle,ab,bis} · erbe {betrag,jahr} · job {netto,bis}   je EIN Feld, damit nie ein halbes Auto entsteht
 function planValid(key, v) {
   if (/^kind[1-3]Geb$/.test(key)) {
@@ -605,6 +606,9 @@ function planValid(key, v) {
     case 'sparenTagesgeld':                   return zahl(v, 0, 100);
     case 'p2Netto':                           return zahl(v, 0, 1e5);
     case 'krise':                             return zahl(v, 0, 50);
+    case 'ausgaben':                          return zahl(v, 100, 1e5);
+    case 'rendite':                           return zahl(v, -5, 12);
+    case 'inflation':                         return zahl(v, 0, 10);
     case 'auto': return nur('betrag,alle,ab,bis') && zahl(v.betrag, 1, 1e6) && zahl(v.alle, 1, 40) && Number.isInteger(v.alle) && jahr(v.ab) && jahr(v.bis) && v.bis >= v.ab;
     case 'erbe': return nur('betrag,jahr') && zahl(v.betrag, 1, 1e8) && jahr(v.jahr);
     case 'job':  return nur('netto,bis') && zahl(v.netto, 1, 1e5) && zahl(v.bis, 40, 75);
@@ -3272,9 +3276,11 @@ const Calculator = {
 
   // Eingabe für FPRuhestand aus dem Store. NUR hier wird übersetzt. Liefert { eingabe | null, fehlt, hinweise, ist };
   // eingabe ist null, solange Pflichtangaben fehlen (Texte in fehlt). Namen in den Texten sind nicht maskiert → UI: esc().
-  // probe: { p1Stop, ausgaben } zum Ausprobieren, ohne den Plan zu ändern.
-  ruhestandInput(scenarioId, probe) {
-    const R = FPRuhestand, st = Store.get(), pr = probe || {}, W = k => k !== 'ausgaben' && pr[k] != null ? pr[k] : Store.Retirement.value(k), ret = st.retirement, fehlt = [], hinweise = [];
+  // probe: { p1Stop, ausgaben } rechnet mit anderen Werten, ohne den Plan zu ändern. Rendite und Inflation stehen im Plan,
+  // nicht im Szenario der alten Ansicht; Vorgabe wie im Bericht: Aktien 3,5 % über und Tagesgeld 0,5 % unter der Inflation von 2 %.
+  // renten: je Person { beginn, wunsch, abschlag (Anteil), grv, monat, ab35 } — ab35 = Aufhör-Alter, ab dem 35 Jahre erreicht sind.
+  ruhestandInput(probe) {
+    const R = FPRuhestand, st = Store.get(), pr = probe || {}, W = k => pr[k] != null ? pr[k] : Store.Retirement.value(k), ret = st.retirement, fehlt = [], hinweise = [];
     const partner = !!(st.settings && st.settings.partnerEnabled) && !!ret.profiles.person_2;
     const ids = partner ? ['person_1', 'person_2'] : ['person_1'];
     const now = new Date(), start = R.monat(now.getFullYear(), now.getMonth() + 1);
@@ -3298,8 +3304,9 @@ const Calculator = {
     if (kinder.some(k => !k.geb)) hinweise.push('Geburtsmonat eines Kindes fehlt (Einstellungen).');
     const p1 = ret.profiles.person_1, kSet = st.settings.kinder || {};
     const studium = { kosten: p1.kinderKostenOverride ?? kSet.ausbildungKosten ?? 800, jahre: p1.kinderDauerOverride ?? kSet.ausbildungDauer ?? 4 };
-    const ausgaben = pr.ausgaben != null ? pr.ausgaben : ids.reduce((s, id) => s + Calculator.ausgabenRuhestand(id), 0);
-    const ist = { depot: r2(depot), tagesgeld: r2(tagesgeld), ausgaben, studium, kinder: kinder.map(k => k.geb) };
+    const ausgaben = W('ausgaben') !== null ? W('ausgaben') : ids.reduce((s, id) => s + Calculator.ausgabenRuhestand(id), 0);
+    const rendite = zahl('rendite', 3.5), inflation = zahl('inflation', 2);
+    const ist = { depot: r2(depot), tagesgeld: r2(tagesgeld), ausgaben, rendite, inflation, studium, kinder: kinder.map(k => k.geb) };
 
     ids.forEach((id, i) => {
       const n = 'p' + (i + 1);
@@ -3325,9 +3332,17 @@ const Calculator = {
         // Kinderzeiten bis zum 10. Geburtstag zählen für die 35 Jahre bei einem Elternteil (§ 57 SGB VI) — Annahme: Person 2
         kinderzeitBis: i === 1 && kindGeb.length ? Math.max(...kindGeb) + 120 : 0,
       };
-      // 45 Jahre: ab 65 ohne Abschlag (§ 38 SGB VI)
-      rente.abschlagsfrei = beginn >= 65 && !!seit && Math.min(abAlter(stop), abAlter(beginn)) - mon(seit) >= 45 * 12;
-      if (!seit && beginn < rente.regelalter) hinweise.push('„Versichert seit“ fehlt bei ' + name(id) + ': Ob die 35 Jahre für die frühe Rente reichen, ist nicht geprüft.');
+      // 45 Jahre: ab 65 ohne Abschlag (§ 38 SGB VI). Reichen die Arbeitsjahre nicht, zahlt Person 1 bis zur Rente freiwillige
+      // Mindestbeiträge (zählen mit, § 51 Abs. 3a SGB VI); für den Partner rechnet das Modell keine freiwilligen Beiträge.
+      if (beginn >= 65 && beginn < rente.regelalter) {
+        const j45 = m => !!seit && m - mon(seit) >= 45 * 12, gearbeitet = j45(Math.min(abAlter(stop), abAlter(beginn)));
+        rente.freiwillig = i === 0 && !gearbeitet && stop < beginn && (!seit || j45(abAlter(beginn)));
+        rente.abschlagsfrei = gearbeitet || rente.freiwillig;
+        if (i === 0 && !seit) hinweise.push('Gesetzliche Rente ab ' + beginn + ' ohne Abzug: ' + name(id) + ' braucht dafür 45 Versicherungsjahre. Das ist hier angenommen, nicht geprüft.');
+        else if (!rente.abschlagsfrei) hinweise.push(name(id) + ' kommt bis ' + beginn + ' nicht auf 45 Versicherungsjahre: Die gesetzliche Rente wird gekürzt.');
+        if (rente.freiwillig) hinweise.push('Eingerechnet sind freiwillige Rentenbeiträge für ' + name(id) + ' vom Aufhören bis zur Rente (Mindestbeitrag).');
+      }
+      if (!seit && beginn < (i === 0 ? 65 : rente.regelalter)) hinweise.push('„Versichert seit“ fehlt bei ' + name(id) + ': Ob die 35 Jahre für die frühe Rente reichen, ist nicht geprüft.');
       const vertraege = [], d = prof.direktzusage || {}, ru = prof.ruerupRente || {};
       if (d.monthlyAmountAtStart > 0) vertraege.push({ art: 'pension', betrag: d.monthlyAmountAtStart, ab: abAlter(d.startAge || beginn), dynamik: (d.dynamicPct || 0) / 100 });
       if (ru.monthlyAmountAtStart > 0) vertraege.push({ art: 'ruerup', betrag: ru.monthlyAmountAtStart, ab: abAlter(ru.linkedAge !== false ? beginn : (ru.startAge || 67)) });
@@ -3341,9 +3356,6 @@ const Calculator = {
       return { geburt, arbeitsende: stop, netto, zvE: R.zvEAusNetto(netto), rente, vertraege };
     });
 
-    const sz = ret.scenarios.find(s => s.id === scenarioId) || ret.scenarios.find(s => s.isPinned) || {};
-    const infl = ((sz.overrides || {}).inflationRate ?? ret.assumptions.inflationRate ?? 2.3) / 100;
-    const real = pct => (1 + pct / 100) / (1 + infl) - 1, cr = Object.assign({ etf: 7, tagesgeld: 2 }, sz.classReturns || {});
     const um = Math.min(zahl('umschichtung', 0), tagesgeld), job = W('job'), gesamt = depot + tagesgeld;
     const eingabe = {
       start, personen, splitting: partner && st.settings.steuerlicheVeranlagung === 'gemeinsam', kinder: kindGeb, studium, ausgaben,
@@ -3351,12 +3363,16 @@ const Calculator = {
       vermoegen: { tagesgeld: tagesgeld - um, depot: depot + um, einstand: einstand + um }, anteilIch: gesamt > 0 ? ich / gesamt : 1,
       auto: W('auto'), erbe: W('erbe'), nebenjob: job ? Object.assign({ bis: job.bis, netto: job.netto }, R.jobAusNetto(job.netto)) : null,
       krise: zahl('krise', 0) / 100, zusatzbeitrag: ret.assumptions.kvZusatzbeitrag ?? 2.9,
-      annahmen: { aktienReal: real(cr.etf), aktienVol: 0.17, cashReal: real(cr.tagesgeld), inflation: infl },
+      annahmen: { aktienReal: rendite / 100, aktienVol: 0.17, cashReal: -0.005, inflation: inflation / 100 },
     };
-    R.vorbereiten(eingabe).personen.forEach((p, i) => {
+    const renten = R.vorbereiten(eingabe).personen.map((p, i) => {
+      const x = personen[i], seit = x.rente.versichertSeit;
+      let ab35 = null;
+      if (seit !== null) for (let a = 40; ab35 === null && a <= x.rente.regelalter; a++) if (Math.max(x.geburt + a * 12 + 1, x.rente.kinderzeitBis) - seit >= 35 * 12) ab35 = a;
       if (p.beginnAlter > personen[i].rente.beginn) hinweise.push(name(ids[i]) + ' kommt nicht auf 35 Versicherungsjahre: Die gesetzliche Rente beginnt erst mit ' + p.beginnAlter + '.');
+      return { beginn: p.beginnAlter, wunsch: x.rente.beginn, abschlag: 1 - p.faktor, grv: p.grv, monat: p.beginn, ab35 };
     });
-    return { eingabe, fehlt, hinweise, ist };
+    return { eingabe, fehlt, hinweise, ist, renten };
   },
 
   calcRente(personId, scenarioId) {

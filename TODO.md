@@ -24,11 +24,17 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
 
 ---
 
+## Rente: eine einfache Seite (31.12.2026, `?v=20261231a`)
+- Neue Navigation: Reiter, Kacheln, Szenarien und linke Spalte ersetzt durch eine Seite (Regler, 5 Kennzahlen, 2 Diagramme untereinander, Rest zugeklappt). Alte Navigation unverändert.
+- Plan um Ausgaben, Rendite, Inflation erweitert; Rechenzeilen um Betriebsrente und freiwillige Beiträge.
+- Prüfungen: `plan.js` (Eingaben), `reiter.js` (Ergebnis, Geld rein = Geld raus je Jahr, Diagrammhöhe bleibt beim Antippen).
+- Offen: Eindruck und Rechenzeit auf dem iPhone, danach alten Rente-Code entfernen.
+
 ## Ruhestandsrechner Schritt 3 (30.12.2026, `?v=20261230c`)
 - Reiter „Ruhestand“ (nur neue Navigation): Regler zum Ausprobieren, X von 100, sichere Ausgaben, Verlauf, Geld rein/raus je Jahr, Vergleich 55/58/60/63, Hinweise.
 - Rechnet im Hintergrund (Web Worker). Rechenzeit steht unten im Reiter; am PC rund 1 s, auf dem iPhone noch ungemessen.
 - Prüfungen: `reiter.js` mit und ohne Worker, Auftrag von Hand nachgerechnet in `ruhestand.test.js`.
-- Offen: Schritt 4 (alte Rente-Reiter angleichen, Doppeltes entfernen).
+- Ersetzt am 31.12.2026 durch die einfache Rente-Seite.
 
 ## Ruhestandsrechner Schritt 2 (30.12.2026, `?v=20261230b`)
 - Karte „Ruhestandsplan“ oben in den Rente-Einstellungen (nur neue Navigation), neue Planfelder, `Calculator.ruhestandInput()`. Noch ohne Ergebnis-Anzeige (Schritt 3).

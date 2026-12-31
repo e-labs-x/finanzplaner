@@ -101,11 +101,12 @@ check('Übersetzung: Vermögen, Umschichtung, Kaufpreis, Ausgaben, Kinder', () =
 check('Übersetzung: Alter und Verträge unabhängig vom alten Regler, am Ersten geboren zählt der Vormonat', () => {
   const FP = lade(alles, st => { erfunden(st); st.retirement.profiles.person_1.targetRetirementAge = 58; }); FP.Store.Retirement.updatePlan(PLAN); const p = FP.Calculator.ruhestandInput().eingabe.personen[0];
   return p.geburt === M(1975, 4) && p.arbeitsende === 60 && p.rente.beginn === 65 && p.vertraege.map(x => x.ab).join() === [M(2040, 5), M(2040, 5)].join() && p.vertraege[0].dynamik === 0.01; });
-check('Übersetzung: 45 Jahre versichert = kein Abschlag ab 65, unter 35 Jahren Rente erst mit 67', () => {
+check('Übersetzung: 45 Jahre (auch mit freiwilligen Beiträgen) = kein Abschlag ab 65, unter 35 Jahren Rente erst mit 67', () => {
   const FP = lade(alles, erfunden), R1 = FP.Store.Retirement; R1.updatePlan(Object.assign({}, PLAN, { p1Versichert: '07.1990', p2Versichert: '01.2010' })); const a = FP.Calculator.ruhestandInput();
   R1.updatePlan({ p1Versichert: '05.1990', p1Stop: 65 }); const b = FP.Calculator.ruhestandInput().eingabe.personen[0].rente.abschlagsfrei;
   R1.updatePlan({ p1Versichert: '06.1995' }); const c = FP.Calculator.ruhestandInput().eingabe.personen[0].rente.abschlagsfrei;
-  return !a.eingabe.personen[0].rente.abschlagsfrei && b === true && c === false && a.hinweise.some(h => /35 Versicherungsjahre.*67/.test(h)); });
+  R1.updatePlan({ p1Versichert: null, p1Stop: 60 }); const d = FP.Calculator.ruhestandInput(), d0 = d.eingabe.personen[0].rente; R1.updatePlan({ p1Rente: 64 }); const f = FP.Calculator.ruhestandInput().eingabe.personen[0].rente;
+  return a.eingabe.personen[0].rente.abschlagsfrei && a.eingabe.personen[0].rente.freiwillig && d0.freiwillig && d0.abschlagsfrei && d.hinweise.some(h => /angenommen, nicht geprüft/.test(h)) && !f.freiwillig && !f.abschlagsfrei && b === true && c === false && a.hinweise.some(h => /35 Versicherungsjahre.*67/.test(h)); });
 check('Ohne Pflichtangaben keine Eingabe, fehlende werden genannt; Partner aus = nur eine Person', () => {
   const FP = lade(alles, erfunden), n = FP.Calculator.ruhestandInput(); const solo = lade(alles, st => { erfunden(st); st.settings.partnerEnabled = false; });
   solo.Store.Retirement.updatePlan({ p1Stop: 60, p1Rente: 65, sparenJahr: 0 }); const s = solo.Calculator.ruhestandInput();

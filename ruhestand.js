@@ -254,7 +254,7 @@ var FPRuhestand = (function () {
         zi += 4;                                                     // vierter Wert bleibt frei (im Bericht: Anleihen)
       }
       mInfl = Math.pow(1 + infl, 1 / 12); mAkt = Math.pow(1 + aR, 1 / 12); mCash = Math.pow(1 + cR, 1 / 12);
-      y = { jahr: J, tagesgeld: 0, depot: 0, sparen: 0, lohnPartner: 0, nebenjob: 0, grv: 0, grvPartner: 0, vertraege: 0, erbe: 0,
+      y = { jahr: J, tagesgeld: 0, depot: 0, sparen: 0, lohnPartner: 0, nebenjob: 0, grv: 0, grvPartner: 0, vertraege: 0, betrieb: 0, vertraegePartner: 0, betriebPartner: 0, erbe: 0, rv: 0,
             ausgaben: 0, studium: 0, auto: 0, kv: 0, steuer: 0, kapSteuer: 0, entnahme: 0, saldo: 0, krisenMonate: 0 };
       zeilen.push(y);
     }
@@ -313,7 +313,7 @@ var FPRuhestand = (function () {
         if (m >= ich.beginn) kv = kvRentner(r);
         else if (jobAktiv && e.nebenjob.kvPflicht) kv = 0;           // Arbeitnehmeranteil steckt im Nettolohn
         else kv = Math.min(S.kvBbgMonat, Math.max(S.kvMindestBmg, r.vertraege + kapital)) * satzFreiw;
-        if (ich.freiwillig && m < ich.beginn && !jobAktiv) aus += S.rvMindestbeitrag;
+        if (ich.freiwillig && m < ich.beginn && !jobAktiv) { aus += S.rvMindestbeitrag; y.rv += S.rvMindestbeitrag; }
 
         var zPartner = 0;
         if (pa && !paArbeitet) {
@@ -322,13 +322,13 @@ var FPRuhestand = (function () {
           else if (rp.vertraege > S.famGrenze) kvP = Math.max(S.kvMindestBmg, rp.vertraege) * satzFreiw;
           else if (J >= S.famZuschlagAb && !(v.juengstesKind !== null && m <= v.juengstesKind + S.famZuschlagKindBis * 12))
             kv += S.famZuschlag * (m < ich.beginn ? Math.max(S.kvMindestBmg, r.vertraege + kapital) : r.grv + r.pension + r.bav);
-          ein += rp.grv + rp.vertraege; y.grvPartner += rp.grv; y.vertraege += rp.vertraege; y.kv += kvP; ein -= kvP;
+          ein += rp.grv + rp.vertraege; y.grvPartner += rp.grv; y.vertraege += rp.vertraege; y.vertraegePartner += rp.vertraege; y.betriebPartner += rp.pension + rp.bav; y.kv += kvP; ein -= kvP;
           zPartner = rentenZvE(pa, rp, kvP) - S.sonderausgabenPauschale;
         } else if (pa) zPartner = pa.zvE - S.sonderausgabenPauschale;
         var st = Math.max(0, steuer(rentenZvE(ich, r, kv) - S.sonderausgabenPauschale, zPartner) - (paArbeitet ? steuerLohn : 0)) / 12;
 
         ein += r.grv + r.vertraege - kv - st;
-        y.grv += r.grv; y.vertraege += r.vertraege; y.kv += kv; y.steuer += st; y.ausgaben += aus;
+        y.grv += r.grv; y.vertraege += r.vertraege; y.betrieb += r.pension + r.bav; y.kv += kv; y.steuer += st; y.ausgaben += aus;
         var bedarf = aus - ein; y.saldo -= bedarf;
         if (bedarf > 0) { y.entnahme += bedarf; bezahle(bedarf, m); } else cash -= bedarf;
 

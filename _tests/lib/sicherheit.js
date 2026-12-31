@@ -78,11 +78,13 @@
       add('Rente ' + t, function () { nav('rente'); rpSelectTab(t); });
     });
     add('Rente Person 2', function () { nav('rente'); rpS.person = 'person_2'; rpRenderMain(); rpS.person = 'person_1'; });
-    add('Rente Ruhestandsplan', function () { nav('rente'); var alt = NN_ON; NN_ON = true; rxOpen = true; rxRender(); NN_ON = alt; });
-    add('Rente Reiter Ruhestand', function () { nav('rente'); NN_ON = true; rpSelectTab('ruhestand');
-      FP.Store.Retirement.updatePlan({ p1Stop: 60, p1Rente: 64, p2Stop: 62, p2Rente: 67, sparenJahr: 15000, p2Netto: 1300 }); rhNeu(); },
-      function () { return document.getElementById('rh-cv1') && document.getElementById('rh-cv1')._fpChart; });
-    add('Rente zurueck', function () { NN_ON = false; rpSelectTab('verlauf'); });
+    add('Rente neue Seite', function () { NN_ON = true; nav('rente');
+      FP.Store.Retirement.updatePlan({ p1Stop: 60, p1Rente: 64, p2Stop: 62, p2Rente: 67, sparenJahr: 15000, p2Netto: 1300 }); ruRender();
+      [].forEach.call(document.querySelectorAll('#ru details'), function (d) { d.open = true; }); },
+      function () { if (ruLauf) FP.Calculator.ruhestandRechnen(ruLauf);   // echte Zeit verbrauchen, der Worker läuft nicht in Chromes virtueller Zeit
+        return document.getElementById('ru-cv1') && document.getElementById('ru-cv1')._fpChart; });
+    add('Rente neue Seite Tabelle', function () { ruTabelle(); if (!document.querySelector('.ru-t td')) errs.push('Rente: Tabelle leer'); });
+    add('Rente zurueck', function () { NN_ON = false; nav('rente'); rpInit(); });
     ['gruppen', 'kategorien', 'objekte'].forEach(function (v) {
       add('Uebersicht ' + v, function () { nav('auswertung'); avS.katView = v; avS.detail = null; avRender(); });
     });

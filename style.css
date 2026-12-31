@@ -1249,65 +1249,66 @@ button { cursor: pointer; border: none; background: none; }
 .rp-tgl.on{background:var(--blue)}
 .rp-tgl::after{content:'';position:absolute;width:18px;height:18px;border-radius:50%;background:var(--on-accent);top:3px;left:3px;transition:transform .2s;box-shadow: var(--sh-toggle)}
 .rp-tgl.on::after{transform:translateX(18px)}
-/* Reiter Ruhestand */
-.rh-an #rp-warn,.rh-an #rp-kpi-grid{display:none}
-.rh-an .rp-tc{background:none;border:none;box-shadow:none;padding:0}
-.rh-c{background:var(--surf);border:1px solid var(--brd);border-radius:var(--r);padding:14px;margin-top:10px;box-shadow:var(--sh);min-width:0}
-.rh-first{margin-top:0;border-top-left-radius:0}
-.rh-c h3{font-size:16px;font-weight:600;color:var(--tx);margin:0 0 4px}
-.rh-h{font-size:12px;color:var(--tx3);line-height:1.45}
-.rh-regler{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px 28px;margin-bottom:12px}
-.rh-sl{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:var(--tx2);margin-bottom:10px}
-.rh-sl b{font-size:16px;font-weight:600;color:var(--blue)}
-.rh-k{font-size:12px;color:var(--tx3);line-height:1.35}
-.rh-gross{font-size:28px;font-weight:700;color:var(--tx)}
-.rh-gross small{font-size:16px;font-weight:600}
-.rh-v{font-size:20px;font-weight:700;color:var(--tx);margin:2px 0}
-.rh-zwei{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.rh-an .gut{color:var(--green)}.rh-an .mittel{color:var(--amber)}.rh-an .schlecht{color:var(--red)}
-.rh-box{margin:10px 0 6px}
-.rh-lg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--tx2);margin:4px 0 6px}
-.rh-lg i{display:inline-block;width:22px;border-top:2.5px solid var(--blue);vertical-align:middle;margin-right:6px}
-.rh-lg i.st{border-top:2px dashed var(--blue)}
-.rh-warte .rh-box,.rh-warte #rh-jahr{opacity:.4}
-.rh-j{display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid var(--brd);font-size:14px;font-weight:600;color:var(--tx)}
-.rh-j .av-arr:disabled{opacity:.35}
-.rh-s{font-size:12px;font-weight:600;color:var(--tx3);margin:10px 0 2px}
-.rh-r{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--tx2);padding:5px 0}
-.rh-r b{margin-left:auto;font-weight:600;color:var(--tx);white-space:nowrap}
-.rh-sum{border-top:1px solid var(--brd);font-weight:600;color:var(--tx)}
-.rh-d{width:10px;height:10px;border-radius:3px;flex:none;background:var(--green)}
-.rh-d.g2{opacity:.6}.rh-d.g3{opacity:.3}.rh-d.bl{background:var(--blue)}
-.rh-t{width:100%;border-collapse:collapse;font-size:14px;color:var(--tx);margin-top:6px}
-.rh-t th{font-size:12px;font-weight:600;color:var(--tx3);text-align:right;vertical-align:bottom;padding:6px 4px;line-height:1.3}
-.rh-t td{text-align:right;padding:9px 4px;border-top:1px solid var(--brd);white-space:nowrap}
-.rh-t th:first-child,.rh-t td:first-child{text-align:left;padding-left:8px}
-.rh-t td[class]{font-weight:600}
-.rh-t .an td{background:var(--blue-lt);font-weight:600}
-.rh-warn{border-left:3px solid var(--amber)}
-@media(max-width:959.98px){.nn #rp-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.nn #rp-tabs .rp-tab{padding:9px 8px;flex:none}.nn #rp-tabs .rp-tab svg{display:none}}
-/* Karte Ruhestandsplan */
+/* Rente: eine einfache Seite (neue Navigation) */
+#p-rente.ru-an .rp-layout,#p-rente.ru-an .rp-fab{display:none !important}
+html #p-rente.ru-an.active{overflow-y:auto !important}
+#ru{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+#ru[hidden]{display:none}
+.ru-c{background:var(--surf);border:1px solid var(--brd);border-radius:var(--r);padding:16px;box-shadow:var(--sh);min-width:0}
+#ru-dia{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#ru-dia[hidden]{display:none}
+.ru-c h3{font-size:16px;font-weight:600;color:var(--tx);margin:0 0 10px}
+.ru-h{font-size:12px;color:var(--tx3);line-height:1.45}
+.ru-zwei{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px 40px}
+.ru-pers{display:flex;flex-direction:column;gap:14px;min-width:0}
+.ru-pers h3{margin:0}
+.ru-aus{border-top:1px solid var(--brd);margin-top:16px;padding-top:14px}
+.ru-sl>span{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;color:var(--tx2);margin-bottom:10px}
+.ru-sl b{font-size:16px;font-weight:700;color:var(--tx);text-align:right}
+.ru-sl input:disabled{opacity:.4}
+@media(max-width:639.98px){.ru-pers+.ru-pers{border-top:1px solid var(--brd);padding-top:14px}}
+.ru-mehr{border-top:1px solid var(--brd);margin-top:16px}
+.ru-c summary{font-size:14px;font-weight:600;color:var(--blue);padding:12px 0 2px;cursor:pointer}
+.ru-zu{padding:4px 16px 14px}
+.ru-zu[open] summary,.ru-mehr[open] summary{margin-bottom:10px}
+#ru .rx-r{max-width:560px}
+.ru-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.ru-k{background:var(--surf);border:1px solid var(--brd);border-radius:var(--r);padding:14px;box-shadow:var(--sh);font-size:12px;color:var(--tx3);line-height:1.4;min-width:0}
+.ru-k>div:first-child{color:var(--tx2);font-weight:600}
+.ru-k b{display:block;font-size:20px;font-weight:700;color:var(--tx);margin:2px 0}
+.ru-k.gut b{color:var(--green)}.ru-k.mittel b{color:var(--amber)}.ru-k.schlecht b{color:var(--red)}
+@media(max-width:959.98px){.ru-kpis{grid-template-columns:1fr 1fr}.ru-k.gross{grid-column:1/-1}.ru-k.gross b{font-size:28px}}
+.ru-warte{opacity:.45;transition:opacity .15s}
+.ru-box{margin:6px 0}
+.ru-lg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--tx3)}
+.ru-lg span{display:flex;align-items:center;gap:6px}
+.ru-d{width:12px;height:12px;border-radius:3px;flex:none}
+.ru-d.v0{background:var(--blue)}.ru-d.v1{background:var(--red)}
+.ru-j{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 4px;padding-top:12px;border-top:1px solid var(--brd);font-size:16px;font-weight:600;color:var(--tx);text-align:center}
+.ru-j .av-arr:disabled{opacity:.35}
+.ru-s{font-size:12px;font-weight:600;color:var(--tx3);margin:6px 0 2px}
+.ru-r{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--tx2);padding:5px 0}
+.ru-r b{margin-left:auto;font-weight:600;color:var(--tx);white-space:nowrap}
+.ru-hi{font-size:14px;color:var(--tx2);line-height:1.45;padding:8px 0;border-top:1px solid var(--brd)}
+.ru-w{display:flex;align-items:center;justify-content:space-between}
+.ru-plus{margin:12px 0 0}
+.ru-t{border-collapse:collapse;font-size:14px;color:var(--tx);margin-top:8px}
+.ru-t th{font-size:12px;font-weight:600;color:var(--tx3);text-align:right;vertical-align:bottom;padding:6px 8px;line-height:1.3;min-width:84px;white-space:normal}
+.ru-t td{text-align:right;padding:7px 8px;border-top:1px solid var(--brd);white-space:nowrap}
+.ru-t th:first-child,.ru-t td:first-child{text-align:left;padding-left:0;min-width:0}
+/* Felder des Ruhestandsplans */
 .rx-g{font-size:14px;font-weight:600;color:var(--tx);margin:16px 0 8px;padding-top:12px;border-top:1px solid var(--brd)}
 .rx-h{font-size:12px;color:var(--tx3);line-height:1.4;margin:6px 0 8px}
 .rx-s{font-size:12px;font-weight:600;color:var(--tx3);margin:12px 0 6px}
-#rx .rp-ni{font-size:16px;min-width:0}
+#ru .rp-ni{font-size:16px;min-width:0}
 .rx-r{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
 .rx-l{font-size:14px;color:var(--tx2);min-width:0}
 .rx-i{display:flex;align-items:center;gap:6px;flex:0 0 164px}
 .rx-i .rp-ni{flex:1;text-align:right}
 .rx-u{font-size:12px;color:var(--tx3);width:46px;flex:none}
-.rx-t{display:grid;grid-template-columns:minmax(0,1fr) 88px 88px;gap:8px;align-items:center;font-size:14px;color:var(--tx2)}
-.rx-t.solo{grid-template-columns:minmax(0,1fr) 88px}
-.rx-t b{font-weight:600;color:var(--tx);text-align:center;overflow:hidden;text-overflow:ellipsis}
-.rx-t .rp-ni,.rx-3 .rp-ni{text-align:center;padding:7px 4px}
 .rx-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .rx-3 label{font-size:12px;color:var(--tx3)}
-.rx-3 .rp-ni{margin-top:4px}
-.rx-b{font-size:12px;color:var(--tx2);line-height:1.5;margin-top:8px;padding:10px 12px;background:var(--surf2);border-radius:var(--r-sm)}
-#rx-info{margin-top:16px}
-.rx-b b{font-weight:600;color:var(--tx)}
-.rx-b.warn{border-left:3px solid var(--amber)}
-.rx-b.ok{border-left:3px solid var(--green)}
+.rx-3 .rp-ni{margin-top:4px;text-align:center;padding:7px 4px}
 /* KPI summary cards grid */
 .rp-sec-mehr{display:none}
 .rp-sidebar.erweitert .rp-sec-mehr{display:block}
