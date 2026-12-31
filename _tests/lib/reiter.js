@@ -1,9 +1,9 @@
-// Rente-Seite: Regler, Kennzahlen, Diagramme, Jahresansicht (31.12.2026), neue Navigation, Rahmen 390 px breit (iPhone).
+// Rente-Seite: Regler, Kennzahlen, Diagramme, Jahresansicht (31.12.2026), neue Navigation: 390 px (iPhone), mit ?ohne=1 1500 px (PC).
 // Alle eingetragenen Werte sind erfunden. Der Plan der echten Daten wird vorher entfernt.
 (function () {
   if (/reiter\.html/.test(location.pathname)) {   // äußere Seite: App im 390-px-Rahmen, Ergebnis nach außen reichen
     window.addEventListener('load', function () {
-      var f = document.createElement('iframe'); f.src = 'reiter-app.html' + location.search; f.style.cssText = 'width:390px;height:844px;border:0';
+      var f = document.createElement('iframe'); f.src = 'reiter-app.html' + location.search; f.style.cssText = (/ohne=1/.test(location.search) ? 'width:1500px;height:900px' : 'width:390px;height:844px') + ';border:0';
       document.body.appendChild(f);
       var t = setInterval(function () {
         var o = f.contentDocument && f.contentDocument.getElementById('out'); if (!o) return;
@@ -70,6 +70,9 @@
     [].forEach.call(document.querySelectorAll('#ru .ru-c,#ru .ru-r b,#ru .ru-k,#ru .ru-k b,#ru .ru-sl b'), function (x) { var r = x.getBoundingClientRect(); if (r.width && (r.right > innerWidth - 8 || r.left < 8 || x.scrollWidth > x.clientWidth + 1 && x.clientWidth)) errs.push('über dem Rand: ' + x.textContent.slice(0, 30)); });
     var t1 = $('ru-cv1').getBoundingClientRect(), t2 = rc; ok('Diagramme untereinander', $('ru-cv2').getBoundingClientRect().top >= t1.bottom);
     $('ru-tab-d').open = true; ruTabelle(); ok('Tabelle mit allen Jahren', document.querySelectorAll('.ru-t tbody tr').length === jahre.length);
+    // Fund 31.12.2026: am PC stand die alte Ansicht unter der neuen Seite (stärkere CSS-Regel nur für breite Fenster)
+    ok('alte Ansicht ausgeblendet', !document.querySelector('#p-rente .rp-layout').offsetHeight && !document.querySelector('#p-rente .rp-fab').offsetHeight);
+    var tb = document.querySelector('#ru-tab .tbl-scroll'); if (innerWidth > 1000) { ok('PC: Tabelle ganz sichtbar', tb.scrollWidth <= tb.clientWidth + 1, tb.scrollWidth + '/' + tb.clientWidth); ok('PC: Seite rollt', page.scrollHeight > page.clientHeight && getComputedStyle(page).overflowY === 'auto'); }
     // Regler speichern
     schieb('ru-p1Stop', '57'); schieb('ru-p1Stop', '58'); schieb('ru-ausgaben', '3000');
     ok('Regler speichern in den Plan', FP.Store.Retirement.value('p1Stop') === 58 && FP.Store.Retirement.value('ausgaben') === 3000 && JSON.parse(localStorage.getItem('finanzplaner_v3')).retirement.plan.werte.ausgaben === 3000);

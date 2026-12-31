@@ -6043,35 +6043,35 @@ function ruLos(inp){
 // ── Zugeklappte Bereiche ──
 function ruFelder(){
   var st=FP.Store.get(), partner=!!st.settings.partnerEnabled, r=FP.Calculator.ruhestandInput(), i=r.ist, n1=rpPersonName('person_1',st), n2=rpPersonName('person_2',st);
-  if(ruFrei('ru-plan')) document.getElementById('ru-plan').innerHTML='<div class="ru-h">Leere Felder zählen nicht mit.</div>'+
+  if(ruFrei('ru-plan')) document.getElementById('ru-plan').innerHTML='<div class="ru-h">Leere Felder zählen nicht mit.</div><div class="ru-sp"><div class="ru-g">'+
     '<div class="rx-g">Bis zum Aufhören</div>'+rxRow('Sparen im Jahr',rxIn('sparenJahr','','','Sparen im Jahr'),'€')+
       rxRow('Davon aufs Tagesgeld',rxIn('sparenTagesgeld','','','Anteil Tagesgeld'),'%')+
       rxRow('Umschichtung in ETF',rxIn('umschichtung','','','Umschichtung in ETF'),'€')+
       (partner?rxRow('Nettolohn '+n2,rxIn('p2Netto','','','Nettolohn '+n2),'€/Monat'):'')+
-    '<div class="rx-g">Auto</div>'+rxRow('Preis je Auto',rxIn('auto','betrag','','Preis je Auto'),'€')+
+    '</div><div class="ru-g"><div class="rx-g">Auto</div>'+rxRow('Preis je Auto',rxIn('auto','betrag','','Preis je Auto'),'€')+
       '<div class="rx-3"><label>Alle … Jahre'+rxIn('auto','alle','','Autokauf alle wie viele Jahre')+'</label><label>Zuerst'+rxIn('auto','ab','jahr','Erstes Auto im Jahr','JJJJ')+'</label><label>Zuletzt'+rxIn('auto','bis','jahr','Letztes Auto im Jahr','JJJJ')+'</label></div>'+
       '<div class="rx-h">Preis nach Abzug dessen, was das alte Auto bringt.</div>'+
-    '<div class="rx-g">Erbe</div>'+rxRow('Betrag',rxIn('erbe','betrag','','Erbe Betrag'),'€')+rxRow('Jahr',rxIn('erbe','jahr','jahr','Erbe Jahr','JJJJ'))+
-    '<div class="rx-g">Nebenjob nach dem Aufhören'+(partner?' ('+n1+')':'')+'</div>'+rxRow('Netto',rxIn('job','netto','','Nebenjob netto'),'€/Monat')+rxRow('Bis Alter',rxIn('job','bis','','Nebenjob bis Alter'),'Jahre')+
-    '<div class="rx-g">Börse und Preise</div>'+rxRow('Aktienrendite über Inflation',rxIn('rendite','','','Aktienrendite über Inflation',ruZahl(i.rendite)),'%')+rxRow('Inflation',rxIn('inflation','','','Inflation',ruZahl(i.inflation)),'%')+
+    '</div><div class="ru-g"><div class="rx-g">Erbe</div>'+rxRow('Betrag',rxIn('erbe','betrag','','Erbe Betrag'),'€')+rxRow('Jahr',rxIn('erbe','jahr','jahr','Erbe Jahr','JJJJ'))+
+    '</div><div class="ru-g"><div class="rx-g">Nebenjob nach dem Aufhören'+(partner?' ('+n1+')':'')+'</div>'+rxRow('Netto',rxIn('job','netto','','Nebenjob netto'),'€/Monat')+rxRow('Bis Alter',rxIn('job','bis','','Nebenjob bis Alter'),'Jahre')+
+    '</div><div class="ru-g"><div class="rx-g">Börse und Preise</div>'+rxRow('Aktienrendite über Inflation',rxIn('rendite','','','Aktienrendite über Inflation',ruZahl(i.rendite)),'%')+rxRow('Inflation',rxIn('inflation','','','Inflation',ruZahl(i.inflation)),'%')+
       rxRow('In schlechten Börsenjahren weniger ausgeben',rxIn('krise','','','Weniger ausgeben in schlechten Börsenjahren'),'%')+
-      '<div class="rx-h">Tagesgeld ist mit 0,5 % unter der Inflation gerechnet.'+(i.kinder.filter(Boolean).length?' Studium der Kinder: '+fpEur0(i.studium.kosten)+' im Monat, '+ruZahl(i.studium.jahre)+' Jahre.':'')+'</div>';
-  if(ruFrei('ru-vertr')) document.getElementById('ru-vertr').innerHTML=ruVertraege('person_1',n1,st)+(partner?ruVertraege('person_2',n2,st):'')+
+      '<div class="rx-h">Tagesgeld ist mit 0,5 % unter der Inflation gerechnet.'+(i.kinder.filter(Boolean).length?' Studium der Kinder: '+fpEur0(i.studium.kosten)+' im Monat, '+ruZahl(i.studium.jahre)+' Jahre.':'')+'</div></div></div>';
+  if(ruFrei('ru-vertr')) document.getElementById('ru-vertr').innerHTML='<div class="ru-zwei">'+ruVertraege('person_1',n1,st)+(partner?ruVertraege('person_2',n2,st):'')+'</div>'+
     '<div class="rx-h">Beträge in Euro des Jahres, in dem die Zahlung beginnt.</div>';
   if(ruFrei('ru-geld')){
     var g=document.getElementById('ru-geld');
-    g.innerHTML='<div class="ru-h">ETF und Aktien '+fpEur0(i.depot)+', Tagesgeld und Konten '+fpEur0(i.tagesgeld)+'. Ohne Immobilie.</div>'+FP.Calculator.vorsorgeItems(null,{alle:true}).map(function(a){
+    g.innerHTML='<div class="ru-h">ETF und Aktien '+fpEur0(i.depot)+', Tagesgeld und Konten '+fpEur0(i.tagesgeld)+'. Ohne Immobilie.</div><div class="ru-dw">'+FP.Calculator.vorsorgeItems(null,{alle:true}).map(function(a){
       var an=!FP.Store.Retirement.value('depotAus:'+a.id);
-      return '<label class="rp-dw'+(an?'':' off')+'"><input type="checkbox" data-id="'+esc(a.id)+'"'+(an?' checked':'')+' onchange="ruZaehlt(this)"><span class="rp-dw-name">'+esc(a.name)+'</span><span class="rp-dw-val">'+fpEur0(a.value)+'</span></label>'; }).join('');
+      return '<label class="rp-dw'+(an?'':' off')+'"><input type="checkbox" data-id="'+esc(a.id)+'"'+(an?' checked':'')+' onchange="ruZaehlt(this)"><span class="rp-dw-name">'+esc(a.name)+'</span><span class="rp-dw-val">'+fpEur0(a.value)+'</span></label>'; }).join('')+'</div>';
   }
   document.getElementById('ru-hin-t').textContent='Zu beachten'+(r.hinweise.length?' ('+r.hinweise.length+')':'');
-  document.getElementById('ru-hin').innerHTML=r.hinweise.map(function(t){ return '<div class="ru-hi">'+esc(t)+'</div>'; }).join('')+'<div class="ru-hi">Modellrechnung mit 1.000 möglichen Börsenverläufen, keine Zusage.</div>';
+  document.getElementById('ru-hin').innerHTML=r.hinweise.map(function(t){ return '<div class="ru-hi ru-hin">'+esc(t)+'</div>'; }).join('')+'<div class="ru-hi ru-hin">Modellrechnung mit 1.000 möglichen Börsenverläufen, keine Zusage.</div>';
 }
 function ruZaehlt(c){ var ch={}; ch['depotAus:'+c.getAttribute('data-id')]=c.checked?null:true; ruPlan(ch); c.blur(); ruFelder(); ruNeu(); }
 function ruVertraege(id,name,st){
   var p=st.retirement.profiles[id]||{}, g=p.gesetzlicheRente||{}, d=p.direktzusage||{}, ru=p.ruerupRente||{}, auto=(p.epPerYearMode||'auto')==='auto'&&rpCalcEpPerYear(id)!==null;
   var f=function(feld,label,wert,art,ph){ return '<input class="rp-ni" type="text" inputmode="decimal" autocomplete="off" data-p="'+id+'" data-f="'+feld+'" data-art="'+(art||'')+'" aria-label="'+label+' '+name+'" value="'+(wert||wert===0?art?esc(wert):Number(wert).toLocaleString('de-DE',{maximumFractionDigits:4}):'')+'" placeholder="'+(ph||'–')+'" onchange="ruRente(this)">'; };
-  var h='<div class="rx-g">'+name+'</div>'+rxRow('Rentenpunkte',f('punkte','Rentenpunkte',g.currentEntgeltpunkte||null),'')+rxRow('Stand der Renteninformation',f('stand','Stand',g.dataDate,'mon','MM.JJJJ'),'')+
+  var h='<div class="ru-g"><div class="rx-g">'+name+'</div>'+rxRow('Rentenpunkte',f('punkte','Rentenpunkte',g.currentEntgeltpunkte||null),'')+rxRow('Stand der Renteninformation',f('stand','Stand',g.dataDate,'mon','MM.JJJJ'),'')+
     rxRow('Neue Punkte im Jahr'+(auto?' (aus dem Gehalt)':''),f('jePunkt','Neue Punkte im Jahr',FP.Calculator.epProJahr(id)),'')+
     rxRow('Versichert seit',rxIn(id==='person_1'?'p1Versichert':'p2Versichert','','mon','Versichert seit '+name,'MM.JJJJ'),'')+
     '<div class="rx-s">Betriebsrente</div>'+rxRow('Betrag',f('bav','Betriebsrente',d.monthlyAmountAtStart||null),'€/Monat')+
@@ -6083,7 +6083,7 @@ function ruVertraege(id,name,st){
     h+='<div class="rx-s ru-w"><span>Weitere Rente</span><button class="st-btn" onclick="ruWeg(\''+id+'\','+i+')">Entfernen</button></div>'+rxRow('Name',f('w'+i+'name','Name der Rente',w.name||'','text'),'')+
       rxRow('Betrag',f('w'+i+'betrag','Betrag '+esc(w.name||''),w.monthlyAmountAtStart||null),'€/Monat')+rxRow('Ab Alter',f('w'+i+'ab','Ab Alter '+esc(w.name||''),w.linkedRetAge!==false?null:w.startAge,'','wie Rente'),'');
   });
-  return h+'<button class="st-btn ru-plus" onclick="ruDazu(\''+id+'\')">Weitere Rente hinzufügen</button>';
+  return h+'<button class="st-btn ru-plus" onclick="ruDazu(\''+id+'\')">Weitere Rente hinzufügen</button></div>';
 }
 function ruRente(inp){
   var id=inp.getAttribute('data-p'), feld=inp.getAttribute('data-f'), t=inp.value.trim(), v=rxNum(t), ch=null, prof=FP.Store.get().retirement.profiles[id];

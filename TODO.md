@@ -24,6 +24,10 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
 
 ---
 
+## Rente-Seite am PC (31.12.2026, `?v=20261231b`)
+- Alte Ansicht stand am PC unter der neuen Seite: Regel `html:not(.ios) #p-rente.active …` war stärker als das Ausblenden → gilt jetzt nur noch mit `:not(.ru-an)`.
+- Aufgeklappte Bereiche mehrspaltig, Jahrestabelle passt ganz in die Breite. `reiter.js?ohne=1` prüft jetzt in PC-Breite (1500 px).
+
 ## Rente: eine einfache Seite (31.12.2026, `?v=20261231a`)
 - Neue Navigation: Reiter, Kacheln, Szenarien und linke Spalte ersetzt durch eine Seite (Regler, 5 Kennzahlen, 2 Diagramme untereinander, Rest zugeklappt). Alte Navigation unverändert.
 - Plan um Ausgaben, Rendite, Inflation erweitert; Rechenzeilen um Betriebsrente und freiwillige Beiträge.
