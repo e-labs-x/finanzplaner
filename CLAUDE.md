@@ -1,7 +1,7 @@
 # Finanzplaner — Claude Code Session Guide
 
-**Aktuelle Version:** v12.2 (`FP_VERSION = '12.2.0'`, `STORE_VERSION = 6`) | **Cache-Stand:** `?v=20261230c`
-**Letzter Stand:** 18.10.2026 (Audit-Pakete 1, 3, 2: ein Schreibweg, eine Vorlagen-Regel, Sync-Garantien) — gepflegte Aufgabenliste ist `TODO.md`, nicht dieser Guide
+**Stand nachsehen, nicht hier pflegen:** Version = `FP_VERSION`/`STORE_VERSION` in `store.js`, Cache-Stand = `CACHE_NAME` in `sw.js`,
+Aufgaben und Verlauf = `TODO.md`.
 
 ---
 
@@ -92,7 +92,7 @@ Niemals klein anfangen und hoffen dass es reicht.
 - **Farben** prüft der Store (`safeColor`: nur `#hex` / `var(--token)`) — nie am Store vorbei in `style` schreiben.
 - **CSP** steht als Meta-Tag in `index.html`. Neue Fremdadresse (API, CDN) = dort in `connect-src` bzw. `script-src`
   eintragen, sonst blockiert der Browser sie still. Kein JSONP, kein `<script src>` von fremden Servern.
-- **Service Worker** cacht nur eigene Dateien + Google Fonts (Allowlist in `sw.js`).
+- **Service Worker** cacht nur eigene Dateien (`sw.js`).
 
 ### Trennungsregel (niemals brechen)
 - `store.js` enthält **kein** `document.`, **kein** `getElementById`, **kein** DOM-Zugriff
@@ -123,11 +123,12 @@ außer der Nutzer sagt es ausdrücklich. **Jede Korrektur bekommt eine Prüfung,
 **Nach Änderungen deployen:**
 ```
 cd C:\Users\enesc\finanzplaner-repo
-git add index.html style.css ruhestand.js store.js app.js sw.js tests.html TODO.md vendor/
+git status --short
+git add index.html style.css ruhestand.js store.js app.js sw.js tests.html TODO.md CLAUDE.md vendor/ _tests/
 git commit -m "Deploy: Finanzplaner vX.Y — Beschreibung"
 git push
 ```
-Nach ~1 Min ist die Live-URL aktualisiert.
+Vor dem Commit `git status` lesen: Repo ist öffentlich, nichts Privates mitnehmen. Nach ~1 Min ist die Live-URL aktualisiert.
 
 **WICHTIG — Cache-Busting:** Bei jedem Deploy das Datum in den Script/CSS-Tags in `index.html` aktualisieren:
 ```html
@@ -143,6 +144,8 @@ Ohne das können Browser alte Versionen der JS/CSS-Dateien cachen und Fixes grei
 const CACHE_NAME = 'fp-YYYYMMDD';  // muss mit ?v=YYYYMMDD übereinstimmen
 ```
 Ohne das serviert der SW alte gecachte Dateien, auch wenn Browser schon neu lädt.
+
+**Build-Nummer in der Seitenleiste:** `<div class="sb-ver">vX.Y · build MMTTx</div>` in `index.html` bei jedem Deploy mitziehen.
 
 **Version bumpen** (bei neuen Meilensteinen): `<title>`, `FP_VERSION` in store.js, `<div class="sb-ver">` in index.html.
 
@@ -251,18 +254,18 @@ Tests nutzen erfundene Bankzeilen.
 - **Diagramme (seit 22.11.2026, Schritt 2):** neue Diagramme über den Baustein in app.js — `fpChartLib(cb)` lädt Chart.js 4.6.1
   (vendor, SRI), `fpChartBase()` = gemeinsame Achsen/Antippen/Legende, `fpChart(canvas,cfg)` ersetzt ein altes Diagramm, `fpTokRgba(token)`
   löst Farben auf (Chart.js kennt kein oklch). Canvas liegt in einem Bereich mit fester Höhe (`.fp-chart-box`/`.cf-canvas-wrap`) —
-  Chart.js misst den Bereich, die px-Regel unten gilt für die alten Eigenbauten. Umgestellt: Cashflow, Gehalt, Vermögensverlauf, Rente (Verlauf, Stichtag; Markierungen über `fpMarkers`).
+  Chart.js misst den Bereich. Umgestellt: Cashflow, Gehalt, Vermögensverlauf, Rente (Verlauf, Stichtag; Markierungen über `fpMarkers`).
   Noch Eigenbau: Vermögens-Ring, Home-Linie, tote Reiter `rpRenderTabEntnahme/Depot` (nicht erreichbar).
 - **Farbregel (seit 22.11.2026, `_tests/lib/farben.js`):** Farbe nur mit Bedeutung — **Grün = Gewinn/Einnahme/gut** (`--green` ist echtes Grün,
   vorher Lila), **Rot = Verlust/Ausgabe**, **Blau = Vermögen/Netto**. Beträge sonst neutral (`--tx`). Anlage-Arten nur als Punkt/Ring über
   Tokens `--vm-<typ>` → `vmTypeColor(typ)` (liefert rgba, geht auch im Canvas). Nie wieder Typfarbe auf Beträgen oder rot/grün-Wertung im Mini-Verlauf.
 - **Canvas/Donut:** Farben über `vmTypeColor()` / `fpTokRgba()` aufgelöst — kein `var(--...)` direkt in der Canvas-API
-- **Canvas-Breite niemals auf px fixieren:** `canvas.style.width='100%'` **vor** der Messung setzen,
-  danach nur `style.height` — ein `style.width = W+'px'` lässt die nächste Messung den alten Wert
-  liefern, dann reagieren Charts nie auf iPhone-Drehung. Gilt für alle Chart-Funktionen (`ghDrawChart`,
-  `ghDrawLineChart`, `rpDraw*Chart`, `cfDrawChart`, `vmDrawTrendRight`); Ausnahmen mit fester Größe: Donut
-  (misst die Spalte) und Home-Sparkline (180 px). **Jeder Tab mit Chart gehört in `_redrawActiveCharts`** — die
-  läuft bei Drehung UND beim Hell/Dunkel-Wechsel (ein `matchMedia`-Listener).
+- **Canvas-Breite niemals auf px fixieren (nur Eigenbauten):** `canvas.style.width='100%'` **vor** der Messung setzen,
+  danach nur `style.height` — ein `style.width = W+'px'` lässt die nächste Messung den alten Wert liefern, dann reagiert
+  das Diagramm nie auf iPhone-Drehung. Ausnahmen mit fester Größe: Donut (misst die Spalte) und Home-Sparkline (180 px).
+  Chart.js-Diagramme brauchen stattdessen den Bereich mit fester Höhe (oben).
+- **Jeder Tab mit Diagramm gehört in `_redrawActiveCharts`** — die läuft bei Drehung UND beim Hell/Dunkel-Wechsel
+  (ein `matchMedia`-Listener).
 
 ---
 
@@ -314,34 +317,7 @@ Code: `AzureSync`-IIFE in `app.js`. **Hosting bleibt GitHub Pages** — nur die 
 
 ## Feature-Backlog
 
-### Abgeschlossen
-Vollständige Chronik steht in `TODO.md` — hier nur die Meilensteine:
-- ~~GHSync-Umbau~~ (24.05.2026) · ~~Best-Practices-Audit 33/33~~ (24.05.2026) ·
-  ~~Fixkosten-Jahresansicht~~ (26.05.2026)
-- ~~Azure-Blob-Sync statt GitHub-API~~ (05.06.2026)
-- ~~SAS-Härtung komplett~~ (16.06.2026: Konto-SAS `racwl`, Ablauf-Erinnerung, Dirty-Flag)
-- ~~Renten-Audit R1–R15~~ (Stammwerte 2026, GFB, Migration v1→v2, Fünftelregelung u. a.)
-- ~~iOS-Rotationsfix~~ (16.08.2026, `?v=20260816d`) — vom Nutzer am 18.10.2026 bestätigt, Befund in `TODO.md`
-- ~~Audit-Paket 1 „ein Schreibweg"~~ (18.10.2026, `?v=20261018a`) — weitere Pakete in `TODO.md`
-- ~~Audit-Paket 3 „eine Vorlagen-Regel"~~ (18.10.2026, `?v=20261018b`, Migration v2→v3)
-- ~~Audit-Paket 2 „Sync-Garantien"~~ (18.10.2026, `?v=20261018c`)
-
-### Offen (Reihenfolge)
-
-| #  | Feature                  | Beschreibung                                               |
-|----|--------------------------|------------------------------------------------------------|
-| —  | Kategorien/Fixkosten     | UX-Überarbeitung (Eingabe-Flow vereinfachen)               |
-| F  | Themes                   | Slate+Indigo, Warm Sand, Mono + Akzentfarbe + Dichte-Modus |
-| B  | Cashflow-Forecast        | Kalender-Grid, Liquiditätslinie                            |
-| C  | Ziel-Tracking / Goals    | CRUD, Fortschrittsbalken                                   |
-| —  | Auszahlplan              | Entnahmeplanung Rente (eigene Session nötig)               |
-| A  | Insights                 | Anomalie-Pillen, Monatsbriefing                            |
-| E  | Visualisierungs-Upgrades | Sankey, Heatmap, Waterfall                                 |
-| G  | Reports & Export         | PDF, Steuer-Helfer                                         |
-| H  | Smart-Input              | Natural-Language, Autovervollständigung                    |
-| I  | Bank-Integration         | Enable Banking + Azure Function                            |
-| —  | Google Fonts lokal       | Inter lokal hosten oder System Fonts — IP-Übermittlung an Google vermeiden |
-| —  | GitHub Data-Repo löschen | e-labs-x/finanzplaner-data (alt, GitHub Sync) — Repo löschen nach Übergangszeit |
+Offenes und Erledigtes stehen nur in `TODO.md` („Offen — Feature Backlog“), nicht hier.
 
 ---
 
@@ -350,4 +326,3 @@ Vollständige Chronik steht in `TODO.md` — hier nur die Meilensteine:
 - Rentenwert-Wachstum nach Rentenantritt (Rentenanpassung) — diskutiert, nicht implementiert
 - `expectedReturn`, `sonstigeEinkommen` — tote Store-Felder, harmlos, bewusst übersprungen
 - Durchschnittsentgelt + BBG-RV nicht in Sidebar editierbar → in `jaehrliche_pruefung.md` dokumentiert
-- Auszahlplan-Strategie noch nicht final definiert (Glidepath-Variante, Eimer-Strategie)

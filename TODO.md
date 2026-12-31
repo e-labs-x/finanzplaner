@@ -54,7 +54,7 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
 - Bekannte Vereinfachungen: Spar-Betrag bis zum Aufhören gilt fest, auch wenn der Partner vorher aufhört; Studienkosten zählen erst nach dem Aufhören;
   Steuer auf die Vorabpauschale wird nicht jährlich abgezogen; Tarif wächst mit der Inflation.
 - [x] Freigabe zum Veröffentlichen (29.12.2026).
-- [ ] Schritt 2: neue Felder im Ruhestandsplan + `Calculator.ruhestandInput()` (Store → Eingabe). Vor Schritt 3 Rechenzeit auf dem iPhone messen.
+- [x] Schritt 2: neue Felder im Ruhestandsplan + `Calculator.ruhestandInput()` (30.12.2026).
 - [ ] Januar 2027: Werte 2027 eintragen (Tarif, Beitragsgrenzen), siehe `jaehrliche_pruefung.md`.
 
 ---
@@ -68,7 +68,7 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
   ↺-Knopf des falschen Vertrags, sobald ein zweiter beendeter Vertrag in den Daten stand (war auch am alten Code rot).
 - [x] Nutzer-Freigabe zum Veröffentlichen (29.12.2026).
 - [ ] Sichtkontrolle auf dem iPhone (Feld „geboren“).
-- [ ] Nutzer trägt ein: Geburtsmonate, abgewählte Kinderdepots, Neue Punkte/Jahr des Partners.
+- [x] Eingetragen: Geburtsmonate, abgewählte Kinderdepots, Neue Punkte/Jahr des Partners.
 - Bekannte Vereinfachung: Nach Rentenbeginn gilt die Betriebsrente als konstant in Kaufkraft (kommt mit dem Rechenteil in Schritt 1).
 
 ---
@@ -593,22 +593,16 @@ nur auf iOS, nur wenn die 768px-Grenze überschritten wird (iPad also nie), Tab 
 - [ ] Steuer-Helfer-Sheet: Anlage R / AV / Vorsorgeaufwand, Werte aus Salary + Versicherungen vorausgefüllt
 - [ ] Dark Mode wird im Print zu Light umgeschaltet
 
-### Auszahlplan — Entnahmeplanung Rente _(komplex, eigene Session)_
-- [ ] **Erwerbsende ≠ Rentenbeginn + gemeinsamer Haushalts-Cashflow** (Briefing/Konzept:
-  `…\Finanzen App\konzept_auszahlplan_2026-06-06.md`). Auslöser: „Ehli hört mit 53 auf, Rente erst mit 63".
-  Heutiges Modell rechnet Personen isoliert & addiert Endwerte (Depots zu verschiedenen Jahren) → bricht bei
-  gestaffelten Renteneintritten. Soll: Feld „Erwerbsende-Alter" + EIN gemeinsames Depot auf EINEM Zeitstrahl,
-  Phasen-Cashflow, KV-Lücke reaktivieren. Überschlag zeigt: Szenario tragbar (Phase-1-Lücke ~90 €/Mo).
-- [ ] Strategie-Entscheidung vor Implementierung (Glidepath-Variante vs. Bucket vs. Floor+Upside)
-- [ ] Jahr-für-Jahr-Simulation ab Renteneintritt
-- [ ] Einnahmen: DRV + Direktzusage + weitere Quellen aus dem Store
-- [ ] Lücke: benötigte Ausgaben (inflationsangepasst) minus garantierte Einnahmen
-- [ ] Depot-Entnahme dynamisch angepasst an tatsächliche Portfolioentwicklung
-- [ ] Eimer-Puffer: Cash/Geldmarkt (1–2 Jahre), Anleihen (3–7 Jahre), ETF (langfristig)
-- [ ] Warnung wenn Depot vor Lebenserwartung aufgebraucht
-- [ ] Szenario-Vergleich: „mit Erbschaft/Immobilien-Erlös" vs. ohne
-- [ ] Daten-Fundament bereits vorhanden (Ausgaben, Vermögen, Rentendaten)
-- [ ] Neue Store-Felder für Strategie-Einstellungen ergänzen (noch zu definieren)
+### ~~Auszahlplan — Entnahmeplanung Rente~~ ✅ ersetzt durch die Rente-Seite (31.12.2026)
+Abgleich mit dem alten Konzept am 31.12.2026: Arbeitsende ≠ Rentenbeginn je Person, gemeinsames Vermögen auf einem Zeitstrahl,
+Einnahmen/Ausgaben/Steuer/Krankenkasse je Jahr, Partner in der Lücke mitversichert, Tagesgeld-Puffer von zwei Jahresbedarfen,
+weniger Ausgaben in der Krise, Erbe und „reicht in X von 100 Fällen“ sind in `ruhestand.js` umgesetzt.
+**Bewusst nicht gebaut:** Anleihen-Stufe und Aktienanteil, der mit dem Alter sinkt (Glidepath). Nur auf Nutzerwunsch.
+**Rest:**
+- [ ] Eindruck und Rechenzeit der Rente-Seite auf dem iPhone
+- [ ] Kaufpreis beim ETF von Person 2 eintragen (sonst zählt der ganze Wert als Gewinn, Steuer eher zu hoch)
+- [ ] Danach alten Rente-Code entfernen (alte Ansicht, `rpRenderTabEntnahme/Depot`)
+- [ ] Januar 2027: gesetzliche Werte 2027 (siehe `jaehrliche_pruefung.md`)
 
 ### H — Smart-Input _(~3–4h, optional)_
 - [ ] Natural-Language-Input: Button im Numpad, Textfeld „45€ rewe gestern", Betrag/Datum/Beschreibung-Parser (offline)
@@ -679,14 +673,14 @@ _Kontext: Die Inventar-App nutzt dieselbe Azure-SAS-Technik und hat diese drei P
 
 ### Wartung / Sonstiges _(aus CLAUDE.md-Backlog)_
 - [ ] **Kategorien / Fixkosten** — UX-Überarbeitung des Eingabe-Flows (vereinfachen)
-- [ ] **Google Fonts lokal hosten** — Inter lokal einbinden statt von Google laden (vermeidet IP-Übermittlung an Google)
+- [x] **Google Fonts lokal hosten** — entfällt, seit 22.11.2026 Systemschrift ohne Google
 - [ ] **Altes Daten-Repo löschen** — `e-labs-x/finanzplaner-data` (alter GitHub-Sync) nach Übergangszeit entfernen
 
 ---
 
 ## Vor jeder neuen Version prüfen
 
-- [ ] Datei-Version bumpen: `<title>`, `FP_VERSION`, `<div class="sb-ver">`
+- [ ] `?v=`, `CACHE_NAME` und Build in `<div class="sb-ver">` bumpen; bei Meilensteinen auch `<title>` und `FP_VERSION`
 - [ ] Light + Dark Mode visuell testen
 - [ ] Mobile-Breakpoints testen (< 480, < 768, < 1100 px)
 - [ ] Sidebar collapse/expand testen
