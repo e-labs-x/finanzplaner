@@ -9,7 +9,7 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
 - **Ursache behoben:** Vier gesetzliche Werte lagen zusätzlich in den Nutzerdaten und wären jedes Jahr veraltet. Sie werden nicht mehr gelesen.
   Familiengrenze und Mindestgrundlage sind in der alten Rente-Ansicht jetzt Anzeige statt Eingabe.
 - Prüfungen jahreswechselfest: Vier scheiterten am 1. Januar, weil das laufende Jahr noch leer war (App selbst richtig).
-- [ ] Freigabe zum Veröffentlichen
+- [x] Freigabe zum Veröffentlichen, live seit 01.01.2027
 - [ ] Steuerreform 2027 noch nicht beschlossen: nach der Verkündung ganze Tarifformel und Arbeitnehmer-Pauschbetrag tauschen
 - [ ] Juli 2027: neuer Rentenwert
 
