@@ -10,8 +10,9 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
   Familiengrenze und Mindestgrundlage sind in der alten Rente-Ansicht jetzt Anzeige statt Eingabe.
 - Prüfungen jahreswechselfest: Vier scheiterten am 1. Januar, weil das laufende Jahr noch leer war (App selbst richtig).
 - [x] Freigabe zum Veröffentlichen, live seit 01.01.2027
-- [ ] Steuerreform 2027 noch nicht beschlossen: nach der Verkündung ganze Tarifformel und Arbeitnehmer-Pauschbetrag tauschen
-- [ ] Juli 2027: neuer Rentenwert
+- [ ] **Januar/Februar 2027: Basiszins der Vorabpauschale** (ETF-Steuer) prüfen: amtlicher Wert aus dem BMF-Schreiben gegen die Annahme 3,2 % (`BASISZINS` in `ruhestand.js`)
+- [ ] **Ab Ende Januar 2027: Steuerreform 2027** – am 01.01.2027 noch nicht beschlossen. Nach der Verkündung ganze Tarifformel und Arbeitnehmer-Pauschbetrag tauschen
+- [ ] **Juli 2027: neuer Rentenwert** (jetzt 42,52 €) – Vorgabe im Code (`SV_SAETZE.rentenwert`) und Eingabe beider Personen in der App
 
 ---
 
