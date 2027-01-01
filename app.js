@@ -6006,9 +6006,11 @@ function ruLos(inp){
 function ruFelder(){
   var st=FP.Store.get(), partner=!!st.settings.partnerEnabled, r=FP.Calculator.ruhestandInput(), i=r.ist, n1=rpPersonName('person_1',st), n2=rpPersonName('person_2',st);
   if(ruFrei('ru-plan')) document.getElementById('ru-plan').innerHTML='<div class="ru-h">Leere Felder zählen nicht mit.</div><div class="ru-sp"><div class="ru-g">'+
-    '<div class="rx-g">Bis zum Aufhören</div>'+rxRow('Sparen im Jahr',rxIn('sparenJahr','','','Sparen im Jahr'),'€')+
-      rxRow('Davon aufs Tagesgeld',rxIn('sparenTagesgeld','','','Anteil Tagesgeld'),'%')+
-      rxRow('Umschichtung in ETF',rxIn('umschichtung','','','Umschichtung in ETF'),'€')+
+    '<div class="rx-g">Bis zum Aufhören</div>'+rxRow('Neu sparen pro Jahr',rxIn('sparenJahr','','','Neu sparen pro Jahr'),'€')+
+      rxRow('Davon aufs Tagesgeld',rxIn('sparenTagesgeld','','','Davon aufs Tagesgeld'),'%')+
+      '<div class="rx-h">Neues Geld, jedes Jahr bis zum Aufhören. Der Rest geht in ETF.</div>'+
+      rxRow('Vom Tagesgeld in ETF',rxIn('umschichtung','','','Vom Tagesgeld in ETF, einmalig'),'€')+
+      '<div class="rx-h">Einmalig zu Beginn, aus Geld, das schon da ist. Hast du wirklich umgeschichtet, hier den Betrag abziehen.</div>'+
       (partner?rxRow('Nettolohn '+n2,rxIn('p2Netto','','','Nettolohn '+n2),'€/Monat'):'')+
     '</div><div class="ru-g"><div class="rx-g">Auto</div>'+rxRow('Preis je Auto',rxIn('auto','betrag','','Preis je Auto'),'€')+
       '<div class="rx-3"><label>Alle … Jahre'+rxIn('auto','alle','','Autokauf alle wie viele Jahre')+'</label><label>Zuerst'+rxIn('auto','ab','jahr','Erstes Auto im Jahr','JJJJ')+'</label><label>Zuletzt'+rxIn('auto','bis','jahr','Letztes Auto im Jahr','JJJJ')+'</label></div>'+

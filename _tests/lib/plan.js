@@ -34,7 +34,7 @@
     setTimeout(function () { nav('rente'); }, 300);   // rpInit läuft 80 ms später
     dann(900, function () {
       ok('Seite sichtbar, alte Ansicht und runder Knopf weg', $('ru').offsetHeight > 300 && !document.querySelector('#p-rente .rp-layout').offsetHeight && !document.querySelector('#p-rente .rp-fab').offsetHeight);
-      ok('leer: fehlende Angaben genannt', /Fehlt noch/.test($('ru-kpi').textContent) && /Sparen im Jahr/.test($('ru-kpi').textContent) && !$('ru-dia').offsetHeight);
+      ok('leer: fehlende Angaben genannt', /Fehlt noch/.test($('ru-kpi').textContent) && /Neu sparen pro Jahr/.test($('ru-kpi').textContent) && !$('ru-dia').offsetHeight);
       ok('alles Weitere ist zugeklappt', ![].some.call(document.querySelectorAll('#ru details'), function (d) { return d.open; }));
       [].forEach.call(document.querySelectorAll('#ru details'), function (d) { d.open = true; });
       ok('Zahl mit Punkt', tippe('sparenJahr', '24.000') === '24.000' && W('sparenJahr') === '24000', W('sparenJahr'));

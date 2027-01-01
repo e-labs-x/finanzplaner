@@ -3303,7 +3303,7 @@ const Calculator = {
       if (W(n + 'Stop') === null)  fehlt.push('Aufhören mit (' + name(id) + ')');
       if (W(n + 'Rente') === null) fehlt.push('Gesetzliche Rente ab (' + name(id) + ')');
     });
-    if (W('sparenJahr') === null) fehlt.push('Sparen im Jahr');
+    if (W('sparenJahr') === null) fehlt.push('Neu sparen pro Jahr');
     if (partner && W('p2Netto') === null) fehlt.push('Nettolohn ' + name('person_2'));
     if (fehlt.length) return { eingabe: null, fehlt, hinweise, ist };
 
