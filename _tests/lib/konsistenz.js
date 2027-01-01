@@ -16,9 +16,11 @@
       var S = FP.Store.get(), y = new Date().getFullYear();
       // 1) Ø/Monat: Reports = Kategorie-Detail (eine Nenner-Regel). Kategorie wählen, die NICHT in jedem
       //    Monat vorkommt — nur dort unterscheiden sich die beiden möglichen Nenner.
+      //    Im Januar hat das laufende Jahr noch keine zwei Monate → dann das Vorjahr.
+      var yr = new Date().getMonth() ? y : y - 1;
       var arch = _archObjSet(), sums = {}, act = {}, catAct = {};
       S.transactions.forEach(function (t) {
-        if (t.date.split('.')[1] !== String(y) || (t.objectId && arch[t.objectId])) return;
+        if (t.date.split('.')[1] !== String(yr) || (t.objectId && arch[t.objectId])) return;
         act[t.date] = 1; sums[t.categoryId] = (sums[t.categoryId] || 0) + t.amount;
         (catAct[t.categoryId] = catAct[t.categoryId] || {})[t.date] = 1;
       });
@@ -26,9 +28,9 @@
       var top = Object.keys(sums).filter(function (id) { return sums[id] > 0 && Object.keys(catAct[id]).length < nAct && !FP.Store.Categories.getAll().some(function (c) { return c.parentId === id; }); })
         .sort(function (a, b) { return sums[b] - sums[a]; })[0];
       var soll = cent(sums[top] / Object.keys(act).length);
-      nav('reports'); _rp2.period = 'year'; _rp2.offset = 0; _rp2.cats = [top]; rp2Render();
+      nav('reports'); _rp2.period = 'year'; _rp2.offset = yr - y; _rp2.cats = [top]; rp2Render();
       check('Reports Ø/Monat = Summe / Monate mit Buchung', txtEur('rp2-kpi-avg') === soll, txtEur('rp2-kpi-avg') + ' statt ' + soll + ' (' + top + ')');
-      nav('auswertung'); avS.mode = 'jahr'; avS.year = y; avS.detail = { id: top, objId: null }; avRender();
+      nav('auswertung'); avS.mode = 'jahr'; avS.year = yr; avS.detail = { id: top, objId: null }; avRender();
       var det = (document.getElementById('av-cd') || {}).textContent || '';
       check('Kategorie-Detail zeigt denselben Ø', det.indexOf(eur(soll / 100)) >= 0, det);
       avS.detail = null;
@@ -119,11 +121,11 @@
       if (typeof window.fkOpenEnd !== 'function') check('Fixkosten: Beenden-Knopf vorhanden', false);
       else {
         var cm = FP.currentMonthStr(), cy = +cm.split('.')[1], cmo = +cm.split('.')[0];
-        var prev = cmo > 1 ? String(cmo - 1).padStart(2, '0') + '.' + cy : null;
+        var prev = cmo > 1 ? String(cmo - 1).padStart(2, '0') + '.' + cy : '12.' + (cy - 1);
         var fr = prev && FP.Store.Recurring.getAll().filter(function (r) { return !r.validUntil && r.type !== 'savings' && _fkToMonths(r.validFrom) < _fkToMonths(prev); })[0];
         if (!fr) check('Fixkosten: offene Vorlage fuer den Test', false, prev);
         else {
-          nav('fixkosten'); _fkNavYear = cy; fkRender();
+          nav('fixkosten'); _fkNavYear = +prev.split('.')[1]; fkRender();
           fkOpenEnd(fr.id);
           var inp = document.getElementById('fk-end-month');
           inp.value = prev; inp.oninput();

@@ -99,6 +99,7 @@ check('Ein Hell/Dunkel-Listener zeichnet alle Diagramme', /prefers-color-scheme:
 
 // ── ⏹ Beenden: spätere Buchungen weg (auch rückwirkend), frühere bleiben, Vorlage bleibt für die Historie ──
 FP = fresh();
+FP.Store.generateRecurringTransactions({ retroactive: true, silent: true });   // wie beim App-Start: laufender Monat gebucht
 {
   const num = m => { const p = m.split('.'); return +p[1] * 12 + +p[0]; };
   const cur = FP.currentMonthStr(), cN = num(cur);

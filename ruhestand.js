@@ -18,7 +18,8 @@ var FPRuhestand = (function () {
   // GESETZLICHE WERTE — jährlich prüfen (jaehrliche_pruefung.md)
   // ═════════════════════════════════════════════════════════════
 
-  // Einkommensteuer 2026, Grundtarif § 32a Abs. 1 EStG (gesetze-im-internet.de, geprüft 26.12.2026).
+  // Einkommensteuer, Grundtarif § 32a Abs. 1 EStG „ab dem Veranlagungszeitraum 2026“ (gesetze-im-internet.de, geprüft 01.01.2027).
+  // Gilt vorerst auch 2027: Das Einkommensteuerreformgesetz 2027 ist noch nicht beschlossen.
   // Bei der jährlichen Prüfung ALLE Zahlen der Formel tauschen, nicht nur den Grundfreibetrag.
   function einkommensteuer(zvE, isSplit) {
     if (isSplit) return 2 * einkommensteuer(zvE / 2, false);
@@ -49,32 +50,36 @@ var FPRuhestand = (function () {
     return t ? t[1] : 10;
   }
 
-  // R13: Zentrale Wahrheitsquelle der Sozialversicherungswerte, Stand 2026. Der kassenindividuelle KV-Zusatzbeitrag
+  // R13: Zentrale Wahrheitsquelle der Sozialversicherungswerte, Stand 2027 (geprüft 01.01.2027; Rechengrößen: BGBl. 2026 I Nr. 387).
+  // Nie zusätzlich in den Nutzerdaten speichern, sonst rechnet die App nach dem Jahreswechsel mit alten Werten weiter. Der kassenindividuelle KV-Zusatzbeitrag
   // steht NICHT hier, sondern in retirement.assumptions.kvZusatzbeitrag (vom Nutzer änderbar).
   var SV_SAETZE = {
     kvAllgemein:             14.6,    // allg. KV-Beitragssatz § 241 SGB V (%)
     kvErmaessigt:            14.0,    // ohne Krankengeld § 243 SGB V (%)
-    kvBbgMonat:              5812.5,  // Beitragsbemessungsgrenze KV/PV 2026 (€/Monat, geprüft 29.12.2026)
-    kvMindestBmg:            1318.33, // Mindestgrundlage freiwillig Versicherte § 240 Abs. 4 SGB V (1/3 Bezugsgröße, €/Monat)
-    famGrenze:               565,     // Einkommensgrenze Familienversicherung § 10 SGB V (€/Monat)
+    kvBbgMonat:              6375,    // Beitragsbemessungsgrenze KV/PV 2027 (€/Monat)
+    kvMindestBmg:            1376.67, // Mindestgrundlage freiwillig Versicherte § 240 Abs. 4 SGB V (1/3 Bezugsgröße, €/Monat)
+    famGrenze:               590,     // Einkommensgrenze Familienversicherung § 10 SGB V (1/7 Bezugsgröße, €/Monat)
     famZuschlag:             0.025,   // Zuschlag für mitversicherte Partner ab 2028 (GKV-Beitragssatzstabilisierungsgesetz, geprüft 02.11.2026)
+    famZuschlagPv:           0.0052,  // dasselbe in der Pflegeversicherung ab 2028, § 55c SGB XI (BGBl. 2026 I Nr. 438)
     famZuschlagAb:           2028,
     famZuschlagKindBis:      12,      // kein Zuschlag, solange ein Kind jünger ist
     pvBasis:                 3.6,     // PV-Basissatz § 55 SGB XI (%)
-    pvKinderlosZuschlag:     0.6,     // Zuschlag für Kinderlose ab 23 J. (%)
+    pvKinderlosZuschlag:     0.9,     // Zuschlag für Kinderlose ab 23 J. (%), seit 2027 (BGBl. 2026 I Nr. 438)
     pvKindAbschlag:          0.25,    // Abschlag je Kind ab dem 2., max. bis 5. Kind (%)
-    kvFreibetragBav:         197.75,  // Freibetrag Versorgungsbezüge § 226 SGB V (1/20 Bezugsgröße, €/Monat)
+    kvFreibetragBav:         206.5,   // Freibetrag Versorgungsbezüge § 226 SGB V (1/20 Bezugsgröße, €/Monat)
     werbungskostenPauschale: 102,     // § 9a Abs. 1 Nr. 3 EStG (€/Jahr, pro Person)
     sonderausgabenPauschale: 36,      // § 10c EStG (€/Jahr, pro Person)
-    rvMindestbeitrag:        112.16,  // freiwillige Rentenversicherung (€/Monat, geprüft 01.11.2026)
-    rvMindestPunkteJahr:     0.139,   // 12 × 603 € / 51.944 € Durchschnittsentgelt
-    minijobGrenze:           603,     // Geringfügigkeitsgrenze § 8 SGB IV (€/Monat)
-    durchschnittsentgelt:    51944,   // vorläufig 2026, Anlage 1 SGB VI (€/Jahr)
+    rvMindestbeitrag:        117.74,  // freiwillige Rentenversicherung (€/Monat) = 18,6 % von 633 €
+    rvMindestPunkteJahr:     0.142,   // 12 × 633 € / 53.452 € Durchschnittsentgelt
+    minijobGrenze:           633,     // Geringfügigkeitsgrenze § 8 SGB IV (€/Monat)
+    durchschnittsentgelt:    53452,   // vorläufig 2027, Anlage 1 SGB VI (€/Jahr)
+    bbgRvJahr:               106200,  // Beitragsbemessungsgrenze Rentenversicherung 2027 (€/Jahr)
+    rentenwert:              42.52,   // seit 01.07.2026 (BGBl. 2026 I Nr. 178), ändert sich jeden Juli; nur Vorgabe, der Nutzer kann ihn ändern
     werbungskostenArbeit:    1230,    // § 9a EStG (€/Jahr)
   };
 
   // PV-Beitragssatz nach Kinderzahl (§ 55 SGB XI) als Dezimalbruch.
-  // 0 K=4,2 / 1=3,6 / 2=3,35 / 3=3,10 / 4=2,85 / 5+=2,60 (%)
+  // 0 K=4,5 / 1=3,6 / 2=3,35 / 3=3,10 / 4=2,85 / 5+=2,60 (%)
   function pvSatzNachKindern(kinderAnzahl) {
     var k = kinderAnzahl || 0;
     if (k === 0) return (SV_SAETZE.pvBasis + SV_SAETZE.pvKinderlosZuschlag) / 100;
@@ -321,7 +326,7 @@ var FPRuhestand = (function () {
           if (m >= pa.beginn) kvP = kvRentner(rp);
           else if (rp.vertraege > S.famGrenze) kvP = Math.max(S.kvMindestBmg, rp.vertraege) * satzFreiw;
           else if (J >= S.famZuschlagAb && !(v.juengstesKind !== null && m <= v.juengstesKind + S.famZuschlagKindBis * 12))
-            kv += S.famZuschlag * (m < ich.beginn ? Math.max(S.kvMindestBmg, r.vertraege + kapital) : r.grv + r.pension + r.bav);
+            kv += (S.famZuschlag + S.famZuschlagPv) * (m < ich.beginn ? Math.max(S.kvMindestBmg, r.vertraege + kapital) : r.grv + r.pension + r.bav);
           ein += rp.grv + rp.vertraege; y.grvPartner += rp.grv; y.vertraege += rp.vertraege; y.vertraegePartner += rp.vertraege; y.betriebPartner += rp.pension + rp.bav; y.kv += kvP; ein -= kvP;
           zPartner = rentenZvE(pa, rp, kvP) - S.sonderausgabenPauschale;
         } else if (pa) zPartner = pa.zvE - S.sonderausgabenPauschale;

@@ -25,7 +25,7 @@ const paar = x => Object.assign(allein({ splitting: true, kinder: [M(2015, 3), M
 const jahr = (r, j) => r.zeilen.find(z => z.jahr === j);
 
 check('Arbeitsende: letzter Sparmonat = Geburtsmonat, danach Ausgaben und Kasse', () => {
-  const z = jahr(R.verlauf(allein({ anteilIch: 0 })), 2030), kv = 1318.33 * (0.14 + 0.03 + 0.042);
+  const z = jahr(R.verlauf(allein({ anteilIch: 0 })), 2030), kv = 1376.67 * (0.14 + 0.03 + 0.045);
   return [near(z.sparen, 6000, 0.01) && near(z.ausgaben, 12000, 0.01) && near(z.kv, 6 * kv, 0.01) && near(z.tagesgeld, 1000000 + 6000 - 12000 - 6 * kv, 0.01), [z.sparen, z.ausgaben, z.kv.toFixed(2)].join(' / ')]; });
 check('Tagesgeld: Vorjahr + Saldo, jedes Jahr und auf den Cent', () => {
   const r = R.verlauf(allein()); return r.zeilen.every((z, i) => !i || near(z.tagesgeld, r.zeilen[i - 1].tagesgeld + z.saldo, 0.01)) && r.leerAb === null; });
@@ -74,6 +74,16 @@ function lade(src, aendern) {
     localStorage: { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } } };
   vm.createContext(ctx); vm.runInContext(src, ctx); ctx.window.FP.Store.load(); return ctx.window.FP;
 }
+// Jährlich mit den Werten in ruhestand.js anheben. Alles hängt an der Bezugsgröße, dem Mindestlohn und dem Durchschnittsentgelt.
+check('Gesetzliche Werte 2027 passen zueinander', () => {
+  const S = R.SV_SAETZE, bezug = 4130, mini = Math.ceil(14.60 * 130 / 3);
+  return [near(S.kvMindestBmg, bezug / 3, 0.005) && S.kvFreibetragBav === bezug / 20 && S.famGrenze === bezug / 7 && S.minijobGrenze === mini && near(S.rvMindestbeitrag, mini * 0.186, 0.005)
+    && near(S.rvMindestPunkteJahr, 12 * mini / S.durchschnittsentgelt, 0.0005) && S.kvBbgMonat * 12 === 76500 && S.bbgRvJahr === 106200 && near(R.pvSatzNachKindern(0), 0.045, 1e-9), mini]; });
+check('Alte Kopien gesetzlicher Werte in den Nutzerdaten ändern nichts', () => {
+  const ep = (gehalt, a) => lade(rhSrc + '\n' + storeSrc, d => { d.retirement.profiles.person_1.epPerYearMode = 'auto'; d.salary = { person_1: { '01.2027': { grossSalary: gehalt } } }; Object.assign(d.retirement.assumptions, a); }).Calculator.epProJahr('person_1');
+  const alt = { durchschnittsentgelt: 51944, bbgRvJahr: 101400 };
+  return [ep(53452 / 12, alt) === 1 && ep(20000, alt) === 1.99 && ep(20000, {}) === 1.99, ep(20000, alt)]; });
+check('Mitversicherter Partner ab 2028: Zuschlag 2,5 % + 0,52 % Pflege', () => R.SV_SAETZE.famZuschlag === 0.025 && R.SV_SAETZE.famZuschlagPv === 0.0052 && R.SV_SAETZE.famZuschlagAb === 2028);
 check('Fehlt ruhestand.js (altes index.html nach einem Update), lädt die App trotzdem alle Daten', () => {
   const n = lade(storeSrc).Store.get().transactions.length; return [n > 0 && n === lade(rhSrc + '\n' + storeSrc).Store.get().transactions.length, n]; });
 check('Steuertarif und Beitragssätze stehen nur in ruhestand.js', () => !/12348\)|914\.51|kvFreibetragBav:|5512/.test(storeSrc) && /914\.51/.test(rhSrc));

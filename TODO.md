@@ -4,6 +4,17 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
 
 ---
 
+## 📅 Gesetzliche Werte 2027 (01.01.2027, `?v=20270101a`)
+- Rechengrößen, Minijob-Grenze, Mindestbeitrag und Kinderlosenzuschlag in `SV_SAETZE` (`ruhestand.js`); neu: Pflege-Zuschlag 0,52 % für mitversicherte Partner ab 2028.
+- **Ursache behoben:** Vier gesetzliche Werte lagen zusätzlich in den Nutzerdaten und wären jedes Jahr veraltet. Sie werden nicht mehr gelesen.
+  Familiengrenze und Mindestgrundlage sind in der alten Rente-Ansicht jetzt Anzeige statt Eingabe.
+- Prüfungen jahreswechselfest: Vier scheiterten am 1. Januar, weil das laufende Jahr noch leer war (App selbst richtig).
+- [ ] Freigabe zum Veröffentlichen
+- [ ] Steuerreform 2027 noch nicht beschlossen: nach der Verkündung ganze Tarifformel und Arbeitnehmer-Pauschbetrag tauschen
+- [ ] Juli 2027: neuer Rentenwert
+
+---
+
 ## 👀 Schritt 3b Teil 1: Buchungsliste mit Filtern + Personen-Umschalter (29.12.2026, `?v=20261229b`) — nur neue Navigation
 - Seite `p-liste` unter Auswertung, letzter Reiter (`bl*` in app.js): Suche (Text/Betrag/Kategorie/Objekt), Zeitraum mit ‹ ›, Kategorie (mehrere), Objekt, Person;
   Summe/Anzahl/Ø (Regel wie Auswertung), Monate auf-/zuklappbar, Zeile antippen = bearbeiten, Excel mit Person + Bezeichnung.
@@ -55,7 +66,7 @@ Letzte Aktualisierung: 2026-11-27 — iPad-Linie oben (`?v=20261127e`), Randstre
   Steuer auf die Vorabpauschale wird nicht jährlich abgezogen; Tarif wächst mit der Inflation.
 - [x] Freigabe zum Veröffentlichen (29.12.2026).
 - [x] Schritt 2: neue Felder im Ruhestandsplan + `Calculator.ruhestandInput()` (30.12.2026).
-- [ ] Januar 2027: Werte 2027 eintragen (Tarif, Beitragsgrenzen), siehe `jaehrliche_pruefung.md`.
+- [x] Werte 2027 eingetragen (01.01.2027), siehe Abschnitt oben.
 
 ---
 
@@ -605,7 +616,7 @@ weniger Ausgaben in der Krise, Erbe und „reicht in X von 100 Fällen“ sind i
 - [ ] Eindruck und Rechenzeit der Rente-Seite auf dem iPhone
 - [ ] Kaufpreis beim ETF von Person 2 eintragen (sonst zählt der ganze Wert als Gewinn, Steuer eher zu hoch)
 - [ ] Danach alten Rente-Code entfernen (alte Ansicht, `rpRenderTabEntnahme/Depot`)
-- [ ] Januar 2027: gesetzliche Werte 2027 (siehe `jaehrliche_pruefung.md`)
+- [x] Gesetzliche Werte 2027 (01.01.2027)
 
 ### H — Smart-Input _(~3–4h, optional)_
 - [ ] Natural-Language-Input: Button im Numpad, Textfeld „45€ rewe gestern", Betrag/Datum/Beschreibung-Parser (offline)

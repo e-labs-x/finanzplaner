@@ -56,10 +56,14 @@ const sumAll = FP => r2(FP.Store.Transactions.getAll().reduce((s, t) => s + t.am
 let FP = fresh();
 const rawVersion = (raw.store || raw).meta.version;
 check('Store lädt und ist auf aktueller Version', FP.Store.writeLock() === null && FP.Store.get().meta.version >= 3, 'Rohdaten v' + rawVersion);
-const sumAfterLoad = sumAll(FP);
+const sumAfterLoad = sumAll(FP), idsAfterLoad = new Set(FP.Store.Transactions.getAll().map(t => t.id));
 const st1 = startup(FP), st2 = startup(FP);
 check('Start ändert beim zweiten Mal nichts (kein Hin und Her)', st2[0] === 0 && st2[1] === 0, 'Start1 ' + st1 + ' / Start2 ' + st2);
-if (rawVersion >= 3) check('Start verändert die Summen nicht', sumAll(FP) === sumAfterLoad, sumAfterLoad + ' → ' + sumAll(FP));
+// Neue Fixkosten-Buchungen des laufenden Monats sind am Monatsanfang gewollt (Fund 01.01.2027), alles andere muss gleich bleiben
+if (rawVersion >= 3) {
+  const neu = FP.Store.Transactions.getAll().filter(t => !idsAfterLoad.has(t.id)), rest = r2(sumAll(FP) - neu.reduce((s, t) => s + t.amount, 0));
+  check('Start verändert die Summen nicht, neu nur Fixkosten des laufenden Monats', Math.abs(rest - sumAfterLoad) < 0.005 && neu.every(t => t.source === 'recurring' && t.date === FP.currentMonthStr()), sumAfterLoad + ' → ' + rest + ', neu ' + neu.length);
+}
 check('Keine Doppelbuchung je Serie und Monat', dupCount(FP) === 0, dupCount(FP));
 const recMap0 = recById(FP);
 const orphans = FP.Store.Transactions.getAll().filter(t => t.source === 'recurring' && !recMap0[t.recurringId]).length;

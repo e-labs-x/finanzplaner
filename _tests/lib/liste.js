@@ -96,8 +96,10 @@
       },
       function () {
         // Person gilt auch in der Auswertung; gleiche Zahl wie die Liste
-        avS.mode = 'jahr'; avRender();
-        var l = raw(function (t) { return ym(t).indexOf(Y) === 0 && p2(t); }), v = $$('#av-kpis .cf-kpi-val');
+        // Am Jahresanfang hat Person 2 noch keine Buchungen → dann das Vorjahr
+        var AY = raw(function (t) { return ym(t).indexOf(Y) === 0 && p2(t); }).length ? Y : String(Y - 1);
+        avS.mode = 'jahr'; avS.year = +AY; avRender();
+        var l = raw(function (t) { return ym(t).indexOf(AY) === 0 && p2(t); }), v = $$('#av-kpis .cf-kpi-val');
         ok('Auswertung übernimmt die Person', $('#av-person .on') && $('#av-person .on').textContent === ghIncPersonLabel('person_2'));
         ok('Auswertung Person 2 = Rohdaten', near(num(v[0].textContent), sum(l)), v[0].textContent + ' statt ' + sum(l).toFixed(2));
         ok('Tabelle Gesamt = Kachel', near(num($('#av-kat-list .tot .av-kat-amt').textContent), Math.abs(sum(l))));
@@ -163,7 +165,7 @@
       _loadXLSX(function () {
         try {
           var wb = null, W = XLSX.writeFile; XLSX.writeFile = function (w) { wb = w; };
-          pfSet('person_2'); blExport(null); XLSX.writeFile = W;
+          blSetKind('all'); pfSet('person_2'); blExport(null);   // Gesamt: im Januar ist das laufende Jahr noch leer XLSX.writeFile = W;
           var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]), l = blFilter();
           ok('Excel: Zeilen = Liste', rows.length === l.length && l.length > 0, rows.length + ' / ' + l.length);
           ok('Excel: Summe = Liste', near(rows.reduce(function (s, r) { return s + r['Betrag (€)']; }, 0), kpi(0)));

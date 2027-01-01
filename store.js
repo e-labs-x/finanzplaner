@@ -155,11 +155,8 @@ function createDefaultStore() {
         expectedReturn:     6.0,
         safeWithdrawalRate: 3.5,
         currency:           'EUR',
-        kvZusatzbeitrag:    2.9,            // durchschn. Zusatzbeitrag 2026 (BMG 10.11.2025), jährlich prüfen
-        familienversicherungGrenze: 565,    // § 10 Abs. 1 Nr. 5 SGB V (1/7 Bezugsgröße 2026 = 3.955/7), jährlich prüfen
-        gkvMindestBmg:      1318.33,        // § 240 Abs. 4 SGB V (1/3 Bezugsgröße 2026 = 3.955/3), jährlich prüfen
-        durchschnittsentgelt: 51944,        // § 69 SGB VI, vorläufiges Durchschnittsentgelt 2026, jährlich prüfen
-        bbgRvJahr:          101400,         // BBG Rentenversicherung 2026 (8.450 €/Monat), jährlich prüfen
+        kvZusatzbeitrag:    2.9,            // durchschn. Zusatzbeitrag 2027 (BMG 30.10.2026), jährlich prüfen
+        // Gesetzliche Werte stehen nur in ruhestand.js (SV_SAETZE), nie hier (01.01.2027)
       },
       profiles: {
         person_1: {
@@ -170,7 +167,7 @@ function createDefaultStore() {
             currentEntgeltpunkte:       0,
             dataDate:                   '',
             estimatedNewPointsPerYear:  1.8,
-            rentenwertWest:             40.79,
+            rentenwertWest:             SV_SAETZE.rentenwert,
             region:                     'west',
             zugangsfaktorOverride:      null,
           },
@@ -205,7 +202,7 @@ function createDefaultStore() {
             currentEntgeltpunkte:       0,
             dataDate:                   '',
             estimatedNewPointsPerYear:  1.5,
-            rentenwertWest:             40.79,
+            rentenwertWest:             SV_SAETZE.rentenwert,
             region:                     'west',
             zugangsfaktorOverride:      null,
           },
@@ -2642,7 +2639,7 @@ function ertragsanteil(alter)            { return FPRuhestand.ertragsanteil(alte
 function pvSatzNachKindern(kinderAnzahl) { return FPRuhestand.pvSatzNachKindern(kinderAnzahl); }
 const SV_SAETZE = typeof FPRuhestand === 'undefined' ? {} : FPRuhestand.SV_SAETZE;
 
-// ── Netto-Berechnung aller Rentenquellen (GKV, aktuelles Recht 2026) ─────────
+// ── Netto-Berechnung aller Rentenquellen (GKV, aktuelles Recht 2027) ─────────
 // type: 'gesetzlich' | 'betriebsrente' | 'ruerup' | 'bav' | 'privat'
 // Quellen:
 //   - Gesetzl. Rente: halber KV (DRV trägt andere Hälfte), voller PV, Kohortenversteuerung
@@ -2655,7 +2652,7 @@ function rpCalcNetAmounts(retirementYear, amounts, opts) {
 
   const bA = besteuerungsanteil(retirementYear);
 
-  // Sozialversicherungssätze 2026 — zentral aus SV_SAETZE (R13)
+  // Sozialversicherungssätze 2027 — zentral aus SV_SAETZE (R13)
   const kvZusatz   = (opts && opts.kvZusatzbeitrag != null) ? opts.kvZusatzbeitrag : 2.9;
   const kvHalb     = (SV_SAETZE.kvAllgemein + kvZusatz) / 2 / 100;  // Gesetzl. Rente: Rentner zahlt Hälfte
   const kvVoll     = (SV_SAETZE.kvAllgemein + kvZusatz) / 100;  // bAV/Versorgungsbezug: voller Satz (kein DRV-Zuschuss), folgt dem Zusatzbeitrag
@@ -3239,28 +3236,20 @@ const Calculator = {
 
   // Neue Entgeltpunkte je Jahr — eine Regel für calcRente und ruhestandInput
   epProJahr(personId) {
-    const store = Store.get(), profile = store.retirement.profiles[personId];
-    const rente = profile.gesetzlicheRente, baseAssumptions = store.retirement.assumptions;
-    const epMode = profile.epPerYearMode || 'auto';
-    let epPerYear = rente?.estimatedNewPointsPerYear ?? 1.8;
-    if (epMode === 'auto') {
-      const a2 = baseAssumptions || {};
-      const durchschnitt = a2.durchschnittsentgelt || 51944;
-      const bbg = a2.bbgRvJahr || 101400;
-      const salData = (store.salary && store.salary[personId]) || {};
-      const salKeys = Object.keys(salData).sort((a,b)=>{
-        const [ma,ya]=[parseInt(a.split('.')[0]),parseInt(a.split('.')[1])];
-        const [mb,yb]=[parseInt(b.split('.')[0]),parseInt(b.split('.')[1])];
-        return (ya*100+ma)-(yb*100+mb);
-      });
-      const last12 = salKeys.slice(-12);
-      const totalGross = last12.reduce((s,k)=>s+(salData[k].grossSalary||0),0);
-      if (totalGross > 0) {
-        const annualGross = totalGross * (12 / last12.length);
-        epPerYear = Math.round(Math.min(annualGross, bbg) / durchschnitt * 100) / 100;
-      }
-    }
-    return epPerYear;
+    const profile = Store.get().retirement.profiles[personId], g = profile.gesetzlicheRente;
+    const auto = (profile.epPerYearMode || 'auto') === 'auto' ? Calculator.epAusGehalt(personId) : null;
+    return auto ?? g?.estimatedNewPointsPerYear ?? 1.8;
+  },
+
+  // Entgeltpunkte aus dem Gehalt der letzten 12 Monate, null ohne Gehaltsdaten. Durchschnittsentgelt und Beitragsgrenze
+  // kommen aus ruhestand.js; Kopien in alten Nutzerdaten (retirement.assumptions) zählen nicht mehr (01.01.2027).
+  epAusGehalt(personId) {
+    const salData = (Store.get().salary || {})[personId] || {};
+    const alsZahl = k => parseInt(k.split('.')[1]) * 100 + parseInt(k.split('.')[0]);
+    const last12 = Object.keys(salData).sort((a, b) => alsZahl(a) - alsZahl(b)).slice(-12);
+    const totalGross = last12.reduce((s, k) => s + (salData[k].grossSalary || 0), 0);
+    if (!(totalGross > 0)) return null;
+    return Math.round(Math.min(totalGross * 12 / last12.length, SV_SAETZE.bbgRvJahr) / SV_SAETZE.durchschnittsentgelt * 100) / 100;
   },
 
   // Ausgaben im Monat im Ruhestand: Override > eingestellter Wert > Durchschnitt letzte 12 Monate > 4.000 € (nur person_1)
@@ -3593,7 +3582,7 @@ const Calculator = {
       postRetBonusMonate.push({ monat: Math.round((rv.startAge - targetAge)*12), wert: rv.nettoEinmalig })
     );
 
-    // ── Netto-Berechnung via rpCalcNetAmounts (GKV, aktuelles Recht 2026) ──
+    // ── Netto-Berechnung via rpCalcNetAmounts (GKV, aktuelles Recht 2027) ──
     const netResult = rpCalcNetAmounts(retirementYear, {
       gesetzlich: gesetzlicheMonatsrenteBrutto,
       direkt:     direktzusageBrutto,
@@ -3756,8 +3745,6 @@ const Calculator = {
     const kvStatus     = profile.kvStatus || 'gkv';
     const kvLueckeJahre = 0;  // war: Math.max(0, regularRetirementAge - p.targetRetirementAge)
     const assumptions  = store.retirement && store.retirement.assumptions || {};
-    const fvGrenze     = assumptions.familienversicherungGrenze || 565;   // § 10 Abs. 1 Nr. 5 SGB V
-    const gkvMindestBmg = assumptions.gkvMindestBmg || 1318.33;           // § 240 Abs. 4 SGB V
 
     let kvLueckeStatus  = 'kein';        // 'kein' | 'familienversicherung' | 'freiwillig'
     let kvFreiwilligKosten = 0;          // €/Monat freiwillige GKV (wenn nötig)
@@ -3767,14 +3754,14 @@ const Calculator = {
       // Geschätzter Gewinnanteil der Entnahme (gainRatio aus Depot-Berechnung oben)
       kvGainMonatlich = r2(entnahmeMonatlich * gainRatio);
 
-      // Familienversicherung: möglich wenn Gewinnanteil < fvGrenze
+      // Familienversicherung: möglich wenn Gewinnanteil < Einkommensgrenze
       // (setzt voraus dass Partner GKV-versichert ist — wird in rpRenderMain geprüft)
-      if (kvGainMonatlich <= fvGrenze) {
+      if (kvGainMonatlich <= SV_SAETZE.famGrenze) {
         kvLueckeStatus = 'familienversicherung';
       } else {
         kvLueckeStatus = 'freiwillig';
         // Freiwillige GKV: Beitrag auf max(tatsächliches Einkommen, Mindest-BMG)
-        const bemessungsgrundlage = Math.max(gkvMindestBmg, Math.min(kvGainMonatlich, SV_SAETZE.kvBbgMonat));
+        const bemessungsgrundlage = Math.max(SV_SAETZE.kvMindestBmg, Math.min(kvGainMonatlich, SV_SAETZE.kvBbgMonat));
         const kvZusatzFreiw = assumptions.kvZusatzbeitrag != null ? assumptions.kvZusatzbeitrag : 2.9;
         const kinderAnzahl  = store.settings && store.settings.kinder ? (store.settings.kinder.anzahl||0) : 0;
         const pvSatzFreiw   = pvSatzNachKindern(kinderAnzahl);  // zentral, §55 SGB XI (R13)

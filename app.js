@@ -5199,7 +5199,7 @@ function rpRenderAbzuegeCalc(r){
   var bA=nr.besteuerungsanteil||0;
   var pvlbl=r.netResult?'Voller Satz':'';
   var lines=[
-    '<strong>Automatisch berechnete Abzüge (GKV-versichert, 2026)</strong>',
+    '<strong>Automatisch berechnete Abzüge (GKV-versichert, 2027)</strong>',
     'Besteuerungsanteil: <strong>'+bA.toFixed(1)+'%</strong> (Renteneintritt '+r.targetRetirementAge+', JStG 2022)',
     'KV Gesetzl. Rente: <strong>'+eur(nr.gKV)+'/Mo.</strong> · PV: <strong>'+eur(nr.gPV)+'/Mo.</strong> (DRV trägt KV-Hälfte)',
   ];
@@ -5230,13 +5230,11 @@ function rpFillForm(){
   document.getElementById('rp-punkte').value    =p.gesetzlicheRente.currentEntgeltpunkte||'';
   document.getElementById('rp-punkte-date').value=p.gesetzlicheRente.dataDate||'';
   rpUpdateEpYearUI(rpS.person);
-  document.getElementById('rp-rentenwert').value=p.gesetzlicheRente.rentenwertWest||40.79;
-  var _kvZ=store.retirement&&store.retirement.assumptions&&store.retirement.assumptions.kvZusatzbeitrag!=null?store.retirement.assumptions.kvZusatzbeitrag:2.99;
+  document.getElementById('rp-rentenwert').value=p.gesetzlicheRente.rentenwertWest||FPRuhestand.SV_SAETZE.rentenwert;
+  var _kvZ=store.retirement&&store.retirement.assumptions&&store.retirement.assumptions.kvZusatzbeitrag!=null?store.retirement.assumptions.kvZusatzbeitrag:2.9;
   document.getElementById('rp-kv-zusatz').value=_kvZ;
-  var _fvG=(store.retirement&&store.retirement.assumptions&&store.retirement.assumptions.familienversicherungGrenze!=null)?store.retirement.assumptions.familienversicherungGrenze:505;
-  var _gkvM=(store.retirement&&store.retirement.assumptions&&store.retirement.assumptions.gkvMindestBmg!=null)?store.retirement.assumptions.gkvMindestBmg:1131.67;
-  var fvEl=document.getElementById('rp-fv-grenze');if(fvEl)fvEl.value=_fvG;
-  var gmEl=document.getElementById('rp-gkv-mindest');if(gmEl)gmEl.value=_gkvM;
+  document.getElementById('rp-fv-grenze').textContent=eur(FPRuhestand.SV_SAETZE.famGrenze)+'/Monat';
+  document.getElementById('rp-gkv-mindest').textContent=eur(FPRuhestand.SV_SAETZE.kvMindestBmg)+'/Monat';
   var _kvAnz=document.getElementById('rp-kv-satz-anzeige');
   if(_kvAnz)_kvAnz.textContent=((14.6+_kvZ)/2).toFixed(2).replace('.',',');
   document.getElementById('rp-direkt').value    =p.direktzusage.monthlyAmountAtStart||'';
@@ -5561,7 +5559,7 @@ function _rpQuickSaveNow() {
       currentEntgeltpunkte:      parseFloat(document.getElementById('rp-punkte').value) || 0,
       dataDate:                  document.getElementById('rp-punkte-date').value.trim(),
       estimatedNewPointsPerYear: (function(v){ return isFinite(v)?v:1.8; })(parseFloat(document.getElementById('rp-punkte-year').value)),
-      rentenwertWest:            parseFloat(document.getElementById('rp-rentenwert').value) || 40.79,
+      rentenwertWest:            parseFloat(document.getElementById('rp-rentenwert').value) || FPRuhestand.SV_SAETZE.rentenwert,
     },
     direktzusage: {
       monthlyAmountAtStart: parseFloat(document.getElementById('rp-direkt').value) || 0,
@@ -5631,7 +5629,7 @@ function _rpQuickSaveNow() {
 
 /* ── KV-Zusatzbeitrag speichern ── */
 function rpSaveKvZusatz(val){
-  var v=parseFloat(val)||2.99;
+  var v=parseFloat(val)||2.9;
   var s=FP.Store.get();
   if(!s.retirement)s.retirement={};
   if(!s.retirement.assumptions)s.retirement.assumptions={};
@@ -5644,23 +5642,7 @@ function rpSaveKvZusatz(val){
 
 /* ── EP/Jahr Auto-Berechnung aus Gehaltsdaten ── */
 function rpCalcEpPerYear(personId){
-  var store=FP.Store.get();
-  var a=store.retirement&&store.retirement.assumptions||{};
-  var durchschnitt=a.durchschnittsentgelt||45538;
-  var bbg=a.bbgRvJahr||96600;
-  var salData=(store.salary&&store.salary[personId])||{};
-  var keys=Object.keys(salData).sort(function(a,b){
-    var pa=a.split('.'),pb=b.split('.');
-    return (parseInt(pa[1])*100+parseInt(pa[0]))-(parseInt(pb[1])*100+parseInt(pb[0]));
-  });
-  if(!keys.length)return null;
-  // Letzte 12 Monate
-  var last12=keys.slice(-12);
-  var totalGross=last12.reduce(function(s,k){return s+(salData[k].grossSalary||0);},0);
-  if(!totalGross)return null;
-  var annualGross=totalGross*(12/last12.length);
-  var rvGross=Math.min(annualGross,bbg);
-  return Math.round(rvGross/durchschnitt*100)/100;
+  return FP.Calculator.epAusGehalt(personId);
 }
 
 function rpSetEpMode(mode){
@@ -5726,26 +5708,6 @@ function rpUpdateEpYearUI(personId){
     if(elSv)elSv.textContent=manVal.toFixed(2);
     rpSyncSlider('punkte-year');
   }
-}
-
-function rpSaveFvGrenze(val){
-  var v=parseFloat(val)||505;
-  var s=FP.Store.get();
-  if(!s.retirement)s.retirement={};
-  if(!s.retirement.assumptions)s.retirement.assumptions={};
-  s.retirement.assumptions.familienversicherungGrenze=v;
-  FP.Store.save();
-  rpRenderMain();
-}
-
-function rpSaveGkvMindest(val){
-  var v=parseFloat(val)||1131.67;
-  var s=FP.Store.get();
-  if(!s.retirement)s.retirement={};
-  if(!s.retirement.assumptions)s.retirement.assumptions={};
-  s.retirement.assumptions.gkvMindestBmg=v;
-  FP.Store.save();
-  rpRenderMain();
 }
 
 /* ── Helper: Ausgaben 12-Monats-Avg ── */
